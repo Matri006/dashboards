@@ -1,4 +1,4 @@
-"""Локальный черновик обработки Excel-отчётов."""
+"""Загрузка Excel-отчётов, объединение данных и дашборды."""
 
 from functools import lru_cache
 from zipfile import BadZipFile
@@ -7,7 +7,7 @@ import os
 from secrets import token_hex
 from xml.etree.ElementTree import ParseError
 
-from flask import Flask, abort, redirect, render_template, request, url_for, session, send_file
+from flask import Flask, abort, jsonify, redirect, render_template, request, url_for, session, send_file
 from openpyxl.utils.exceptions import InvalidFileException
 
 from additional_reports import CHARTS
@@ -15,6 +15,7 @@ from analyzer import analyze_file
 from combined_reports import combine_reports
 from detector import PROFILES, PROFILE_BY_CODE
 from table_merge import merge_tables
+from excel_export import export_table
 import report_store
 
 
@@ -90,16 +91,32 @@ def merge_excel_tables():
                 raise ValueError("Выберите Excel-файлы для объединения.")
             if len(uploads) > MAX_FILES:
                 raise ValueError(f"Можно объединить не более {MAX_FILES} файлов за раз.")
-            try:
-                header_row = int(options["header_row"])
-            except ValueError:
-                raise ValueError("Укажите номер строки заголовков от 1 до 100.") from None
             files = []
             for file in uploads:
                 content = file.read(MAX_FILE_SIZE + 1)
                 if len(content) > MAX_FILE_SIZE:
                     raise ValueError(f"{file.filename}: файл больше 10 МБ.")
                 files.append((file.filename, content))
+            if request.form.get("action") == "import_reports":
+                if len(files) < 2:
+                    raise ValueError("Для объединённого отчёта выберите минимум два файла одной формы.")
+                selected = request.form.get("form_type", "")
+                results = [analyze_file(filename, content, selected) for filename, content in files]
+                if any(not result.get("profile") for result in results):
+                    raise ValueError("Не удалось определить форму всех файлов. Укажите тип формы или используйте скачивание обычной таблицы.")
+                if any(warning.startswith(("Не найден", "Не найдена")) for result in results for warning in result["warnings"]):
+                    raise ValueError("В одном из файлов не найдена шапка выбранной формы. Проверьте тип отчёта и исходные файлы.")
+                prepared = [{**result, "code": result["profile"].code, "title": result["profile"].title}
+                            for result in results]
+                merged = combine_reports(prepared)
+                merged["filename"] = f'Объединённый отчёт {merged["code"]} ({len(files)} файлов)'
+                session["report_key"] = report_store.save([merged])
+                session.pop("demo_mode", None)
+                return redirect(report_url(merged["code"], "__all__"))
+            try:
+                header_row = int(options["header_row"])
+            except ValueError:
+                raise ValueError("Укажите номер строки заголовков от 1 до 100.") from None
             result = merge_tables(files, header_row=header_row, all_sheets=options["all_sheets"],
                                   include_source=options["include_source"])
             return send_file(result, as_attachment=True, download_name="Объединённая_таблица.xlsx",
@@ -108,7 +125,21 @@ def merge_excel_tables():
             error = str(exc)
         except (InvalidFileException, BadZipFile, OSError, KeyError, ParseError, EOFError):
             error = "Не удалось прочитать файл. Проверьте, что все файлы — исправные книги .xlsx без пароля."
-    return render_template("merge_tables.html", active="merge_excel_tables", options=options, error=error), 400 if error else 200
+    return render_template("merge_tables.html", active="merge_excel_tables", profiles=PROFILES,
+                           options=options, error=error), 400 if error else 200
+
+
+@app.post("/export-table")
+def download_table_excel():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Не удалось получить данные таблицы."), 400
+    try:
+        result = export_table(data.get("columns"), data.get("rows"))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    return send_file(result, as_attachment=True, download_name="Данные_отчёта.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @app.route("/dashboards")
@@ -126,6 +157,7 @@ def current_reports():
                 "students": r.get("students"), "chart": r.get("chart"),
                 "analytics": r.get("analytics"), "youth": r.get("youth"), "personnel": r.get("personnel"),
                 "additional": r.get("additional"),
+                **{key: r[key] for key in ("combined", "sources", "selection_key", "training_source_rows") if key in r},
                 "sheets": r["sheets"], "warnings": r["warnings"]} for r in results]
 
 
@@ -251,6 +283,7 @@ def download_demo():
 def too_large(_error):
     if request.path == "/merge-tables":
         return render_template("merge_tables.html", active="merge_excel_tables",
+                               profiles=PROFILES,
                                options={"header_row": "1", "all_sheets": False, "include_source": True},
                                error="Общий размер загрузки слишком большой. Выберите меньше файлов."), 413
     return render_template("index.html", profiles=PROFILES, results=[], page_error="Общий размер загрузки слишком большой."), 413

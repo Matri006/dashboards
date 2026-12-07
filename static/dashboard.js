@@ -42,8 +42,6 @@ function loadReport(report) {
     [...new Set(current.students.records.map(r=>r[key]))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true})).forEach(v=>select.add(new Option(v,v)));
   }
   $('student-search').value = '';
-  $('comparison-search').value = '';
-  $('comparison-limit').value = '10';
   $('status-university').value = '';
   render();
 }
@@ -101,21 +99,17 @@ function renderTraining() {
 }
 
 function renderComparison() {
-  const query = $('comparison-search').value.trim().toLocaleLowerCase('ru');
   const byUniversity = new Map();
   for (const row of filtered) {
-    if (!row.university.toLocaleLowerCase('ru').includes(query)) continue;
     if (!byUniversity.has(row.university)) byUniversity.set(row.university, []);
     byUniversity.get(row.university).push(row);
   }
   const groups = Array.from(byUniversity, ([name, rows]) => ({
     name, plan: sum(rows, 'plan'), contracts: sum(rows, 'contracts'),
   })).sort((a, b) => (b.contracts ?? 0) - (a.contracts ?? 0) || a.name.localeCompare(b.name, 'ru'));
-  const visible = groups.slice(0, Number($('comparison-limit').value) || groups.length);
-  $('university-count').textContent = `Показано ${visible.length} из ${groups.length} организаций`;
-  renderColumns($('comparison-chart'), visible.map(({name, plan, contracts}) => ({
+  renderColumns($('comparison-chart'), groups.map(({name, plan, contracts}) => ({
     name, series: [['План приёма', plan, 'plan'], ['Договоры', contracts, 'contracts']],
-  })), visible.flatMap(({plan, contracts}) => [plan ?? 0, contracts ?? 0]));
+  })), groups.flatMap(({plan, contracts}) => [plan ?? 0, contracts ?? 0]));
 }
 
 function render(){
@@ -170,7 +164,7 @@ function renderStatus() {
   $('status-chart').innerHTML = `<div class="donut-controls"><div class="donut-wrap">
     <svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="63" fill="none" stroke="#e8ecf1" stroke-width="23"/>${segments}</svg>
     <div class="donut-center" aria-live="polite"><strong id="donut-value">${fmt(contracts)}</strong><span id="donut-label">всего договоров</span><span id="donut-share"></span></div>
-  </div><div class="status-legend">${legend}</div></div>` +
+  </div><div class="status-legend">${legend}<button type="button" class="button status-reset">Сбросить выбор сектора</button></div></div>` +
   (!rows.length ? '<p class="empty-chart">Нет данных по выбранным фильтрам</p>'
     : !valid ? '<p class="notice">Для расчёта долей нужны полные и согласованные значения. Показаны доступные суммы.</p>' : '');
 
@@ -182,15 +176,20 @@ function renderStatus() {
     $('donut-label').textContent = label;
     $('donut-share').textContent = index === null ? '' : fmt(value / contracts * 100) + '%';
     wrap.classList.toggle('has-active', index !== null);
-  });
+  }, {reset: plot.querySelector('.status-reset')});
+}
+
+function studentExportData() {
+  const keys=['university','program','year','plan','quota','contracts','studying','employed','terminated'];
+  const columns=['Организация','Программа','Год','План','Квоты','Договоры','Обучаются','Трудоустроены','Расторгнуты'];
+  if(current.combined){keys.unshift('source_file');columns.unshift('Файл');}
+  return {columns, rows: filtered.map(row => keys.map(key => row[key]))};
 }
 
 function exportCsv(){
-  const keys=['university','program','year','plan','quota','contracts','studying','employed','terminated'];
-  const header=['Организация','Программа','Год','План','Квоты','Договоры','Обучаются','Трудоустроены','Расторгнуты'];
-  if(current.combined){keys.unshift('source_file');header.unshift('Файл');}
+  const {columns: header, rows} = studentExportData();
   const cell=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
-  const csv=[header,...filtered.map(r=>keys.map(k=>r[k]))].map(row=>row.map(cell).join(';')).join('\r\n');
+  const csv=[header,...rows].map(row=>row.map(cell).join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=current.demo?'Целевые_студенты_ДЕМО.csv':'Целевые_студенты.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -199,8 +198,10 @@ if(reports.length){
   $('reset-filters').addEventListener('click',()=>{filters.forEach(([id])=>$(id).value='');if($('student-search'))$('student-search').value='';render();});
   $('student-search')?.addEventListener('input',render);
   $('export-csv').addEventListener('click',exportCsv);
-  $('comparison-search').addEventListener('input', renderComparison);
-  $('comparison-limit').addEventListener('change', renderComparison);
+  $('export-excel').addEventListener('click', () => {
+    const {columns, rows} = studentExportData();
+    DashboardUI.saveTableExcel('Целевые_студенты', columns, rows, $('export-excel'));
+  });
   $('status-university').addEventListener('change', renderStatus);
   $('training-month').addEventListener('change', renderTraining);
   bindReportPicker(reports, loadReport);

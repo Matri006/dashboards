@@ -91,7 +91,7 @@ const DashboardUI = (() => {
     return {percent, ticks};
   }
 
-  function renderColumns(container, groups, scaleValues, {
+  function drawColumns(container, groups, scaleValues, {
     multiple = false, unit = '', empty = 'Нет данных по выбранным фильтрам',
   } = {}) {
     if (!groups.length) {
@@ -101,7 +101,6 @@ const DashboardUI = (() => {
     const values = scaleValues ?? groups.flatMap(group => group.series.map(([, value]) => value ?? 0));
     const {percent, ticks} = columnScale(values);
     const seriesCount = groups.reduce((max, group) => Math.max(max, group.series.length), 0);
-    const compact = groups.length <= Math.max(3, 6 - seriesCount);
     const groupWidth = Math.max(86, seriesCount * 48 + 4);
     const display = value => value === null ? 'нет значения' : `${fmt(value)}${unit ? ' ' + unit : ''}`;
     const zero = percent(0);
@@ -124,7 +123,7 @@ const DashboardUI = (() => {
     const axis = ticks.map(value => `<span style="top:${percent(value)}%">${fmt(value)}</span>`).join('');
     const lines = ticks.map(value => `<i class="${value === 0 ? 'is-zero' : ''}" style="top:${percent(value)}%"></i>`).join('');
     const hint = multiple ? 'Выберите один или несколько столбцов, чтобы увидеть сумму.' : 'Выберите столбец, чтобы увидеть значение.';
-    container.innerHTML = `<div class="column-widget${compact ? ' column-widget--compact' : ''}" style="--compact-group-width:${groupWidth}px"><div class="column-chart">
+    container.innerHTML = `<div class="column-widget" style="--compact-group-width:${groupWidth}px"><div class="column-chart">
       <div class="column-axis" aria-hidden="true">${axis}</div>
       <div class="column-scroll" tabindex="0" role="region" aria-label="Столбцы диаграммы">
         <div class="column-plot"><div class="column-grid" aria-hidden="true">${lines}</div>${columns}</div>
@@ -147,6 +146,81 @@ const DashboardUI = (() => {
         ? `${point.name} · ${point.label}: ${display(point.value)}${point.note ? '. ' + point.note : ''}`
         : hint;
     }, {multiple, reset: container.querySelector('.column-reset')});
+  }
+
+  function renderColumns(container, groups, scaleValues, options = {}) {
+    if (!groups.length) return drawColumns(container, groups, scaleValues, options);
+    const labels = [...new Set(groups.flatMap(group => group.series.map(([label]) => label)))];
+    const defaultLimit = groups.length > 25 ? '25' : '';
+    container.innerHTML = `<details class="chart-settings"><summary>Фильтры этой диаграммы</summary>
+      <div class="chart-controls">
+        <label>Поиск по подписям<input class="chart-search search-input" type="search" placeholder="Название категории"></label>
+        <label>Показать<select class="chart-limit filter-select"><option value="10">Первые 10</option><option value="25">Первые 25</option><option value="50">Первые 50</option><option value="">Все</option></select></label>
+        <label>Порядок<select class="chart-sort filter-select"><option value="">Как в отчёте</option><option value="desc">По убыванию значений</option><option value="asc">По возрастанию значений</option><option value="name">По названию</option></select></label>
+      </div>
+      <fieldset class="chart-series-filter"><legend>Показатели</legend>${labels.map((label, index) =>
+        `<label><input type="checkbox" value="${index}" checked> ${escapeHtml(label)}</label>`).join('')}</fieldset>
+      <button class="button chart-clear" type="button">Сбросить фильтры диаграммы</button>
+    </details><p class="chart-filter-count" aria-live="polite"></p><div class="chart-display"></div>`;
+    const search = container.querySelector('.chart-search');
+    const limit = container.querySelector('.chart-limit');
+    const sort = container.querySelector('.chart-sort');
+    const boxes = [...container.querySelectorAll('.chart-series-filter input')];
+    const plot = container.querySelector('.chart-display');
+    limit.value = defaultLimit;
+    const normalize = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
+    const draw = () => {
+      const selected = new Set(boxes.filter(box => box.checked).map(box => labels[Number(box.value)]));
+      let matches = groups.filter(group => normalize(group.name).includes(normalize(search.value.trim())))
+        .map(group => ({...group, series: group.series.filter(([label]) => selected.has(label))}));
+      const value = group => group.series.reduce((total, [, amount]) => total + (amount ?? 0), 0);
+      if (sort.value === 'name') matches.sort((a, b) => a.name.localeCompare(b.name, 'ru', {numeric: true}));
+      if (sort.value === 'asc' || sort.value === 'desc') matches.sort((a, b) => (value(a) - value(b)) * (sort.value === 'desc' ? -1 : 1));
+      const shown = limit.value ? matches.slice(0, Number(limit.value)) : matches;
+      container.querySelector('.chart-filter-count').textContent = `Показано категорий: ${shown.length} из ${matches.length}${matches.length !== groups.length ? `; в отчёте ${groups.length}` : ''}`;
+      drawColumns(plot, selected.size ? shown : [], scaleValues, {...options,
+        empty: selected.size ? 'Нет категорий по выбранным фильтрам диаграммы.' : 'Выберите хотя бы один показатель.'});
+    };
+    search.addEventListener('input', draw);
+    for (const control of [limit, sort, ...boxes]) control.addEventListener('change', draw);
+    container.querySelector('.chart-clear').addEventListener('click', () => {
+      search.value = ''; limit.value = defaultLimit; sort.value = '';
+      boxes.forEach(box => { box.checked = true; });
+      draw();
+    });
+    draw();
+  }
+
+  async function saveTableExcel(filename, columns, rows, button) {
+    const status = document.createElement('span');
+    status.className = 'export-status';
+    status.setAttribute('role', 'status');
+    button?.parentElement?.querySelector('.export-status')?.remove();
+    button?.parentElement?.append(status);
+    if (button) button.disabled = true;
+    status.textContent = 'Готовим Excel…';
+    try {
+      const response = await fetch('/export-table', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({columns, rows})});
+      if (!response.ok) {
+        const error = response.headers.get('content-type')?.includes('application/json') ? await response.json() : {};
+        throw new Error(error.error || 'Не удалось создать файл Excel. Попробуйте уменьшить число строк.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename.replace(/\.xlsx$/i, '').replace(/[<>:"/\\|?*]/g, '_') + '.xlsx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = 'Excel готов';
+    } catch (error) {
+      status.textContent = error instanceof TypeError ? 'Не удалось связаться с приложением. Повторите скачивание.'
+        : error.message || 'Не удалось скачать Excel. Попробуйте ещё раз.';
+      status.className = 'export-status notice error';
+      status.setAttribute('role', 'alert');
+    } finally {
+      if (button) button.disabled = false;
+    }
   }
 
   function saveTableCsv(filename, columns, rows) {
@@ -179,7 +253,7 @@ const DashboardUI = (() => {
         <div class="report-detail-controls">
           <label><span class="visually-hidden">Поиск: ${escapeHtml(table.title)}</span><input type="search" class="search-input" placeholder="Поиск по таблице"></label>
           <span class="detail-count muted" aria-live="polite"></span>
-          <button type="button" class="button detail-download">Скачать CSV</button>
+          <div class="download-actions"><button type="button" class="button button--primary detail-excel">Скачать Excel</button><button type="button" class="button detail-download">Скачать CSV</button></div>
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="${escapeHtml(table.title)}">
           <table class="data-table" style="--detail-width:${table.columns.length * 106}px">
@@ -196,6 +270,7 @@ const DashboardUI = (() => {
       const search = block.querySelector('input');
       const count = block.querySelector('.detail-count');
       const download = block.querySelector('.detail-download');
+      const excel = block.querySelector('.detail-excel');
       const body = block.querySelector('tbody');
       const scroll = block.querySelector('.table-scroll');
       const pages = block.querySelector('.report-detail-pages');
@@ -216,6 +291,7 @@ const DashboardUI = (() => {
           || `<tr><td colspan="${columnCount}">Нет строк по выбранному запросу</td></tr>`;
         count.textContent = `Строк: ${matches.length} из ${rows.length}`;
         download.disabled = matches.length === 0;
+        excel.disabled = matches.length === 0;
         pages.hidden = matches.length <= perPage;
         range.textContent = `${first + 1}–${first + batch.length} из ${matches.length}`;
         previous.disabled = page === 0;
@@ -235,9 +311,13 @@ const DashboardUI = (() => {
         const name = tables.length > 1 ? stem + ' — ' + table.title : stem;
         saveTableCsv(name, table.columns, matches.map(row => row.values));
       });
+      excel.addEventListener('click', () => {
+        const name = tables.length > 1 ? stem + ' — ' + table.title : stem;
+        saveTableExcel(name, table.columns, matches.map(row => row.values), excel);
+      });
       draw();
     }
   }
 
-  return {bindChartPoints, bindReportPicker, renderColumns, renderDetailTables};
+  return {bindChartPoints, bindReportPicker, renderColumns, renderDetailTables, saveTableExcel};
 })();

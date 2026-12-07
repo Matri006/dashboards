@@ -13,7 +13,7 @@
 
 </header>
 {% if reports %}
-{% include 'report_source.html' %}
+{% include 'combined_report_note.html' %}
 <div id="warnings" role="status"></div>
 <section class="filters youth-filters" aria-label="Фильтры мероприятий">
   <label>Год по плану<select id="year-filter" class="filter-select"><option value="">Все годы</option></select></label>
@@ -40,7 +40,7 @@
 </section>
 <section id="youth-kpis" class="metrics youth-metrics" aria-label="Показатели выбранных мероприятий"></section>
 <section class="youth-detail">
-  <header class="panel-heading"><div><h2>Детализация мероприятий <span class="count" id="row-count"></span></h2><p>Все показатели и причины из Excel с учётом фильтров</p></div><button id="export-csv" class="button" type="button">Скачать CSV</button></header>
+  <header class="panel-heading"><div><h2>Детализация мероприятий <span class="count" id="row-count"></span></h2><p>Все показатели и причины из Excel с учётом фильтров</p></div><div class="download-actions"><button id="export-excel" class="button button--primary" type="button">Скачать Excel</button><button id="export-csv" class="button" type="button">Скачать CSV</button></div></header>
   <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица мероприятий, прокрутка по горизонтали">
     <table class="data-table youth-table"><thead><tr><th scope="col">Мероприятие</th><th scope="col">Сроки: план / факт</th><th scope="col">Бюджет: план / факт, ₽</th><th scope="col">Участники: план / факт, чел.</th><th scope="col">Ключевые показатели: план / факт</th><th scope="col">Причины отклонений</th></tr></thead><tbody id="detail-body"></tbody></table>
   </div>

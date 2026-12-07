@@ -1,4 +1,4 @@
-<section class="source-panel" aria-label="Источник данных">
+<section class="source-panel header-source" aria-label="Источник данных">
   <div class="source-info">
     <label for="report-select">Источник данных</label>
     <select id="report-select">
@@ -6,7 +6,6 @@
     </select>
   </div>
   <span class="demo-tag" id="demo-tag" hidden>Демонстрационные данные</span>
+  <a class="text-action" href="{{ url_for('index') }}">Выбрать файлы</a>
+  <form method="post" action="{{ url_for('demo') }}"><button class="button" type="submit">Демо всех форм</button></form>
 </section>
-{% if reports and reports[0].combined %}
-<p id="combined-report-note" class="notice">Общий дашборд: {{ reports[0].sources | join(', ') }}. Показатели складываются, повторяющиеся строки сохраняются. Используйте файлы с непересекающимися данными за сопоставимые периоды.</p>
-{% endif %}

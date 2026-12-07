@@ -36,25 +36,11 @@ function renderChart(chart) {
   }
   const plot = element('div');
   const scale = chart.groups.flatMap(group => group.values.map(value => value ?? 0));
-  const draw = query => {
-    const groups = chart.groups.filter(group => group.name.toLocaleLowerCase('ru').includes(query))
-      .map(group => ({name: group.name, series: chart.labels.map((label, index) =>
+  const groups = chart.groups.map(group => ({name: group.name, series: chart.labels.map((label, index) =>
         [label, group.values[index], seriesColours[index]],
       )}));
-    DashboardUI.renderColumns(plot, groups, scale, {unit: chart.unit});
-  };
-  if (chart.groups.length > 8) {
-    const controls = element('div', '', 'chart-controls');
-    const label = element('label', 'Поиск по подписям');
-    const search = element('input', '', 'search-input');
-    search.type = 'search';
-    search.addEventListener('input', () => draw(search.value.trim().toLocaleLowerCase('ru')));
-    label.append(search);
-    controls.append(label);
-    panel.append(controls);
-  }
   panel.append(plot);
-  draw('');
+  DashboardUI.renderColumns(plot, groups, scale, {unit: chart.unit});
   return panel;
 }
 

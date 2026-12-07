@@ -37,7 +37,7 @@ function youthReasons(rows, field = '') {
   return [...counts.values()].sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason, 'ru'));
 }
 
-function youthCsv(rows) {
+function youthExportData(rows) {
   const keys = ['event', 'planned_date', 'actual_date', 'timing_reason', 'budget_plan', 'budget_actual',
     'budget_reason', 'participants_plan', 'participants_actual', 'participants_reason', 'indicator_plan', 'indicator_actual'];
   const header = ['Мероприятие', 'Плановый срок', 'Фактический срок', 'Причина отклонения сроков', 'Бюджет: план, руб.',
@@ -47,18 +47,23 @@ function youthCsv(rows) {
     keys.unshift('source_file');
     header.unshift('Файл');
   }
+  return {columns: header, rows: rows.map(row => keys.map(key => row[key]))};
+}
+
+function youthCsv(rows) {
+  const {columns: header, rows: values} = youthExportData(rows);
   const cell = value => {
     let text = String(value ?? '');
     // Neutralize formulas even when the formula marker follows whitespace/control characters.
     if (typeof value === 'string' && /^[\s\u0000-\u001f]*[=+@-]/u.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   };
-  return '\uFEFF' + [header, ...rows.map(row => keys.map(key => row[key]))]
+  return '\uFEFF' + [header, ...values]
     .map(row => row.map(cell).join(';')).join('\r\n');
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {youthSum, youthComparison, youthFilter, youthReasons, youthCsv};
+  module.exports = {youthSum, youthComparison, youthFilter, youthReasons, youthCsv, youthExportData};
 }
 
 if (typeof document !== 'undefined') {
@@ -113,6 +118,7 @@ if (typeof document !== 'undefined') {
       return `<tr><td><strong>${escape(row.event)}</strong>${row.source_file ? `<small class="muted">Файл: ${escape(row.source_file)}</small>` : ''}<span class="status">${escape(row.status)}</span></td><td>${escape(displayDate(row.planned_date))}<span class="youth-fact">${escape(displayDate(row.actual_date))}</span><small>${delay}</small></td><td>${fmt(row.budget_plan)}<span class="youth-fact">${fmt(row.budget_actual)}</span></td><td>${fmt(row.participants_plan)}<span class="youth-fact">${fmt(row.participants_actual)}</span></td><td>${escape(row.indicator_plan || '—')}<span class="youth-fact">${escape(row.indicator_actual || '—')}</span></td><td>${reasons || '—'}</td></tr>`;
     }).join('') || '<tr><td colspan="6">Нет мероприятий по выбранным фильтрам.</td></tr>';
     $('export-csv').disabled = !filtered.length;
+    $('export-excel').disabled = !filtered.length;
   }
 
   function loadReport(report) {
@@ -150,6 +156,10 @@ if (typeof document !== 'undefined') {
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $('export-excel').addEventListener('click', () => {
+      const {columns, rows} = youthExportData(filtered);
+      DashboardUI.saveTableExcel('Молодёжные_мероприятия', columns, rows, $('export-excel'));
     });
     DashboardUI.bindReportPicker(reports, loadReport);
   }

@@ -15,7 +15,11 @@
   <header class="app-header">
     <a class="brand" href="{{ url_for('summary') }}" aria-label="ОДК - сводка"><img class="brand__image" src="{{ url_for('static',filename='images/odk-logo-full.png') }}" width="132" height="58" alt="ОДК"></a>
     <div class="system-name"><p class="system-name__title">КОНТУР РАЗВИТИЯ</p><p class="system-name__subtitle">Обучение и кадровый потенциал ОДК</p></div>
-    <a class="button button--primary header-upload" href="{{ url_for('index') }}">Загрузить XLSX</a>
+    {% if reports and (active in ['students','training','youth','personnel'] or active_form is defined) %}
+      {% include 'report_source.html' %}
+    {% else %}
+      <a class="button button--primary header-upload" href="{{ url_for('index') }}">Источник данных</a>
+    {% endif %}
   </header>
   <div class="app-body">
     <aside class="sidebar" aria-label="Навигация по контуру">
@@ -27,6 +31,7 @@
         </ul>
       </nav>
       <nav class="report-navigation" aria-labelledby="report-navigation-title">
+        <button type="button" class="button report-nav-toggle" aria-expanded="false" aria-controls="report-list report-search">Выбрать форму отчёта</button>
         <label id="report-navigation-title" for="report-search">Отчёты</label>
         <input id="report-search" type="search" placeholder="Название или код формы" autocomplete="off" aria-controls="report-list">
         {% set current = active_form | default({'training':'F01', 'students':'F02A', 'youth':'F09', 'personnel':'F10'}.get(active)) %}

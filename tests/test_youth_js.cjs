@@ -60,7 +60,7 @@ test('page initializes, filters every view, exports and handles an empty result'
   }
   const ids = ['report-data', 'report-select', 'demo-tag', 'warnings', 'year-filter', 'status-filter',
     'event-search', 'reason-filter', 'youth-kpis', 'filter-summary', 'row-count', 'budget-chart',
-    'participants-chart', 'reason-chart', 'detail-body', 'export-csv', 'reset-filters'];
+    'participants-chart', 'reason-chart', 'detail-body', 'export-csv', 'export-excel', 'reset-filters'];
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
   elements['report-select'].value = '0';
   const pageRows = rows.map(row => ({...row, planned_date: '', actual_date: '', delay_days: null, indicator_plan: '', indicator_actual: ''}));

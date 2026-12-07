@@ -4,6 +4,13 @@
   const search = document.getElementById('report-search');
   const list = document.getElementById('report-list');
   const empty = document.getElementById('report-search-empty');
+  const toggle = document.querySelector('.report-nav-toggle');
+  toggle?.addEventListener('click', () => {
+    const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.closest('.report-navigation').classList.toggle('is-open', expanded);
+    if (expanded) search.focus();
+  });
   const normalize = value => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
   const entries = Array.from(list.children, node => ({
     node, text: normalize(node.textContent),

@@ -7,7 +7,7 @@
 {% block content %}
 <header class="page-heading"><h1>{{ profile.title }}</h1></header>
 {% if reports %}
-  {% include 'report_source.html' %}
+  {% include 'combined_report_note.html' %}
   <header class="other-report-heading">
     <p id="other-report-note" class="muted" hidden></p>
     <a class="button" href="{{ url_for('download_other_demo', code=profile.code) }}">Скачать демо Excel</a>

@@ -1,0 +1,3 @@
+{% if reports and reports[0].combined %}
+<details id="combined-report-note" class="combined-note"><summary>Объединены файлы одной формы · {{ reports[0].sources | length }}</summary><p>{{ reports[0].sources | join(', ') }}. Показатели складываются, повторяющиеся строки сохраняются.</p></details>
+{% endif %}

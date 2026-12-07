@@ -23,7 +23,13 @@
     <div><label class="merge-option"><input name="all_sheets" type="checkbox" value="1" {% if options.all_sheets %}checked{% endif %}> Объединить все непустые листы, включая несколько листов одного файла</label></div>
     <div><label class="merge-option"><input name="include_source" type="checkbox" value="1" {% if options.include_source %}checked{% endif %}> Добавить столбцы с исходным файлом и листом</label></div>
     <p class="muted">Переносятся значения ячеек и числовые форматы. Оформление, диаграммы и формулы не копируются. Для формул используются сохранённые результаты: перед объединением пересчитайте и сохраните файлы в Excel.</p>
-    <button class="button button--primary" type="submit">Объединить и скачать .xlsx</button>
+    <button class="button button--primary" name="action" value="download" type="submit">Объединить и скачать .xlsx</button>
+    <hr>
+    <h2>Объединить отчёты и открыть дашборд</h2>
+    <p>Для файлов одной отчётной формы можно сразу объединить данные и импортировать единый отчёт. Шапки исходных форм обрабатываются автоматически; номер строки и настройки обычной таблицы выше не используются.</p>
+    <div><label for="merge-form">Форма отчётов</label><select id="merge-form" name="form_type"><option value="">Определить автоматически</option>{% for profile in profiles %}<option value="{{ profile.code }}">{{ profile.code }} — {{ profile.title }}</option>{% endfor %}</select></div>
+    <p class="muted">Выберите файлы одной формы за сопоставимые периоды. Повторы не исключаются. Единый отчёт заменит текущий набор данных дашборда.</p>
+    <button class="button button--primary" name="action" value="import_reports" type="submit" formnovalidate>Объединить и импортировать отчёты</button>
   </form>
 </section>
 {% endblock %}
