@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/' ~ css) }}">
   {% endfor %}
   <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script src="{{ url_for('static', filename='report-navigation.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body>
@@ -18,13 +19,28 @@
   </header>
   <div class="app-body">
     <aside class="sidebar" aria-label="Навигация по контуру">
-      <p class="sidebar__caption">РАЗДЕЛЫ</p>
-      <nav aria-label="Основные разделы"><ul class="nav-list">
-      {% for key,endpoint,label in [('summary','summary','Сводка'),('training','training','Обучение'),('students','dashboards','Целевые студенты'),('youth','youth','Работа с молодёжью'),('personnel','personnel','Движение персонала'),('quality','quality','Качество данных')] %}
-        <li><a class="nav-link" href="{{ url_for(endpoint) }}" {% if active == key %}aria-current="page"{% endif %}><span>{{ label }}</span></a></li>
-      {% endfor %}
-      </ul></nav>
-      <section class="source-list" aria-labelledby="source-title"><h2 class="source-list__title" id="source-title">ИСТОЧНИКИ</h2><ul><li>Целевые студенты · F02A</li><li>Школа мастера · F01</li><li>Молодёжные мероприятия · F09</li><li>Движение персонала · F10</li></ul><p class="source-list__note">Данные из загруженных Excel.<br>Показатели разных файлов не суммируются автоматически.</p></section>
+      <nav aria-label="Разделы проекта">
+        <ul class="nav-list service-links">
+          {% for endpoint,label in [('summary','Сводка'),('quality','Качество данных')] %}
+          <li><a class="nav-link" href="{{ url_for(endpoint) }}"{% if active == endpoint %} aria-current="page"{% endif %}>{{ label }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      <nav class="report-navigation" aria-labelledby="report-navigation-title">
+        <label id="report-navigation-title" for="report-search">Отчёты</label>
+        <input id="report-search" type="search" placeholder="Название или код формы" autocomplete="off" aria-controls="report-list">
+        {% set current = active_form | default({'training':'F01', 'students':'F02A', 'youth':'F09', 'personnel':'F10'}.get(active)) %}
+        <ul class="nav-list report-links" id="report-list">
+          {% for profile in navigation_profiles %}
+          <li>
+            <a class="nav-link" href="{{ report_url(profile.code) }}"{% if current == profile.code %} aria-current="page"{% endif %}>
+              <span class="nav-link__code">{{ profile.code }}</span><span>{{ profile.title }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        <p id="report-search-empty" role="status" hidden>Формы не найдены</p>
+      </nav>
     </aside>
     <main class="page-content" id="main">{% block content %}{% endblock %}</main>
   </div>

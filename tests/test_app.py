@@ -4,7 +4,7 @@ from io import BytesIO
 from openpyxl import Workbook
 
 from analyzer import analyze_file
-from app import app
+from app import app, DEMO_FILE
 
 
 def sample_workbook():
@@ -34,7 +34,7 @@ class DraftTests(unittest.TestCase):
         client = app.test_client()
         response = client.post("/", data={"files": [(BytesIO(sample_workbook()), "report.xlsx")]}, content_type="multipart/form-data")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/dashboards")
+        self.assertEqual(response.location, "/training")
 
     def test_f02a_upload_redirects(self):
         workbook = Workbook()
@@ -54,7 +54,7 @@ class DraftTests(unittest.TestCase):
         workbook.save(output)
         response = app.test_client().post("/", data={"files": [(BytesIO(output.getvalue()), "empty.xlsx")]}, content_type="multipart/form-data")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.location, "/dashboards")
+        self.assertEqual(response.location, "/training")
 
     def test_all_tabs_open_with_demo_without_upload(self):
         client = app.test_client()
@@ -71,6 +71,20 @@ class DraftTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 for name in names:
                     self.assertIn(name.encode(), response.data)
+
+    def test_student_and_training_pages_offer_only_their_own_files(self):
+        client = app.test_client()
+        upload = client.post("/", data={"files": [
+            (BytesIO(sample_workbook()), "training.xlsx"),
+            (BytesIO(DEMO_FILE.read_bytes()), "students.xlsx"),
+        ]})
+        self.assertEqual(upload.location, "/dashboards")
+        students = client.get("/dashboards").data
+        training = client.get("/training").data
+        self.assertIn(b"students.xlsx", students)
+        self.assertIn(b"training.xlsx", training)
+        self.assertNotIn(b"training.xlsx", students)
+        self.assertNotIn(b"students.xlsx", training)
 
     def test_bad_file_is_reported(self):
         client = app.test_client()

@@ -61,14 +61,6 @@
   background: var(--odk-nav);
 }
 
-.sidebar__caption,
-.source-list__title {
-  padding: 0 var(--space-12);
-  font: var(--text-caption);
-  text-transform: uppercase;
-  color: var(--odk-on-dark-muted);
-}
-
 .nav-list {
   display: flex;
   flex-direction: column;
@@ -87,44 +79,38 @@
   border-radius: var(--radius-4);
 }
 
-.nav-link__index {
-  font: var(--text-caption);
-  color: var(--odk-on-dark-muted);
-}
-
 .nav-link:hover,
 .nav-link[aria-current="page"] {
   background: var(--odk-nav-active);
 }
 
-.nav-link[aria-current="page"] .nav-link__index {
-  color: var(--odk-accent);
+.service-links { flex-direction: row; flex-wrap: wrap; }
+.service-links .nav-link { padding-inline: 8px; }
+.report-navigation { min-width: 0; display: grid; gap: 8px; }
+.report-navigation label { padding-inline: 8px; font-size: 15px; font-weight: 700; }
+.report-navigation input {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid #879bb7;
+  border-radius: var(--radius-4);
+  background: #2e3a5c;
+  color: var(--odk-on-dark);
+  color-scheme: dark;
 }
-
-.source-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
-  padding-top: var(--space-16);
-  border-top: 1px solid var(--odk-nav-active);
+.report-navigation input::placeholder { color: #d3deef; }
+.report-links {
+  max-height: min(57vh, 37rem);
+  overflow-y: auto;
+  padding: 4px;
+  scrollbar-color: #9cadc9 transparent;
+  scrollbar-width: thin;
 }
-
-.source-list ul {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: 0 var(--space-12);
-}
-
-.source-list li {
-  font: var(--text-body);
-}
-
-.source-list__note {
-  padding: 0 var(--space-12);
-  font: var(--text-caption);
-  color: var(--odk-on-dark-muted);
-}
+.report-links li { flex: none; min-width: 0; }
+.report-links .nav-link { align-items: flex-start; gap: 8px; padding: 8px 6px; overflow-wrap: anywhere; }
+.nav-link__code { flex: none; width: 34px; color: #a9d8ff; font-size: 12px; font-weight: 700; }
+#report-search-empty { padding-inline: 8px; color: #e6edf7; }
 
 /* РАБОЧАЯ ОБЛАСТЬ: секции идут столбцом с шагом 24 px. */
 .page-content {
@@ -160,19 +146,11 @@
     padding: var(--space-12) var(--space-16);
   }
 
-  .sidebar__caption,
-  .source-list {
-    display: none;
-  }
-
-  .nav-list {
-    flex-direction: row;
-    overflow-x: auto;
-  }
-
-  .nav-link {
-    flex: none;
-    white-space: nowrap;
+  .sidebar { gap: var(--space-8); }
+  .report-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+    max-height: 152px;
   }
 }
 

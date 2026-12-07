@@ -11,7 +11,7 @@
 .filters .filter-select { display: block; width: 100%; min-width: 0; margin-top: 8px; text-overflow: ellipsis; }
 .filters .text-action { min-height: var(--control-height); }
 .student-content { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.charts-grid { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.25fr); gap: 24px; }
+.charts-grid { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.25fr); gap: 24px; align-items: start; }
 .panel { min-width: 0; }
 .charts-grid .panel, #other-content { border: 1px solid #b4c1ce; border-radius: var(--radius-8); }
 .charts-grid h2, #other-content h2 { font-weight: 700; }
@@ -35,7 +35,7 @@
 .column-button.trained, .column-button.course-1, .legend .course-1 { --color: var(--chart-trained); }
 .column-button.course-2, .legend .course-2 { --color: #057cbe; }
 .column-button.course-3, .legend .course-3 { --color: #997019; }
-#training-chart .column-group { flex-basis: 152px; width: 152px; }
+#training-chart { --chart-group-width: 152px; }
 #training-chart .column-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
 #training-chart .column-readout { flex: 1 1 200px; margin-top: 0; }
 .column-total { flex: 1 0 100%; padding: 9px 12px; background: #d3efde; color: #10432b; font-size: 16px; font-weight: 700; }
@@ -49,7 +49,7 @@
 .column-grid { position: absolute; inset: 0 0 auto; height: var(--plot-height); pointer-events: none; }
 .column-grid i { position: absolute; inset-inline: 0; border-top: 1px solid #b4c1ce; }
 .column-grid .is-zero { border-top: 2px solid #66798e; }
-.column-group { flex: 1 0 124px; width: 124px; min-width: 0; }
+.column-group { flex: 1 0 var(--chart-group-width, 124px); width: var(--chart-group-width, 124px); min-width: 0; }
 .column-series { display: flex; justify-content: center; gap: 4px; height: var(--plot-height); }
 .column-button { position: relative; display: block; width: 44px; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .column-shape { position: absolute; inset-inline: 3px; top: var(--column-top); height: var(--column-height); min-height: 3px; background: var(--color); border-radius: 3px 3px 0 0; pointer-events: none; }
@@ -116,15 +116,13 @@ footer a { color: var(--odk-accent-ink); text-underline-offset: 3px; }
   .header-upload { padding: 0 12px; min-height: 36px; font: var(--text-caption); margin-left: 0; }
   .system-name__title { font-size: 13px; }
   .system-name__subtitle { font-size: 11px; }
-  .nav-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nav-link { white-space: normal; }
   .source-panel { padding: 16px; flex-wrap: wrap; }
   .source-info { flex-basis: 100%; }
   .filters label { flex-basis: 100%; }
   .filters .text-action { width: 100%; text-align: left; }
   .panel-heading { flex-wrap: wrap; }
   .column-chart { --plot-height: 200px; }
-  .column-group { flex-basis: 110px; width: 110px; }
+  .column-group { flex-basis: var(--chart-group-width, 110px); width: var(--chart-group-width, 110px); }
   .student-content { gap: 24px; }
 }
 
@@ -159,3 +157,54 @@ footer a { color: var(--odk-accent-ink); text-underline-offset: 3px; }
 .notice { border-left: 3px solid currentColor; }
 .data-table th { background: #e7eef6; color: #263d56; font-weight: 700; }
 .data-table td { border-bottom-color: #c9d4df; }
+
+#other-report-charts:empty { display: none; }
+.other-report-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.other-report-heading p { margin-top: 6px; }
+.other-report-chart { border: 1px solid #b4c1ce; border-radius: var(--radius-8); }
+.other-report-chart h3 { font: var(--text-subheading); font-weight: 700; }
+.other-report-chart > .muted { margin: 4px 0 16px; }
+.other-report-chart { --chart-group-width: 152px; }
+.extra-opening { --color: #365b82; }
+.extra-closing { --color: #70416d; }
+.extra-plan { --color: #586574; }
+.extra-actual { --color: #17684d; }
+.extra-placement { --color: #335779; }
+.extra-records { --color: #67652c; }
+.extra-pupils { --color: #4a618a; }
+.extra-classes { --color: #825743; }
+.extra-mentors { --color: #763655; }
+.extra-intake { --color: #3a6176; }
+.extra-contracts { --color: #1757a6; }
+.extra-funding { --color: #836319; }
+.extra-enrolled { --color: #635997; }
+.extra-operators { --color: #894929; }
+.extra-staff { --color: #42644e; }
+.extra-engineers { --color: #4c5289; }
+.extra-equipment { --color: #386e77; }
+.extra-grade-10 { --color: #8e4760; }
+.extra-grade-11 { --color: #2a6170; }
+.extra-exam-planned { --color: #5d497b; }
+.extra-exam-taking { --color: #80492c; }
+.extra-training { --color: #435f4a; }
+
+.adaptive-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.adaptive-chart:has(.column-widget:not(.column-widget--compact)) { grid-column: 1 / -1; }
+.column-widget--compact .column-chart { --plot-height: 182px; }
+.column-widget--compact .column-group { flex-basis: var(--compact-group-width); width: var(--compact-group-width); }
+#other-content:has(.column-widget--compact) { max-width: 700px; }
+.report-detail { border: 1px solid #b4c1ce; border-radius: var(--radius-8); }
+.report-detail-table + .report-detail-table { margin-top: 24px; }
+.report-detail-table h3 { font-weight: 700; }
+.report-detail-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 8px 0 12px; }
+.report-detail-controls label { flex: 1 1 185px; max-width: 320px; }
+.detail-download { margin-left: auto; }
+.report-detail-table .table-scroll { max-height: 450px; overflow: auto; }
+.report-detail-table .data-table { min-width: max(100%, var(--detail-width)); }
+.report-detail-table .data-table thead th { position: sticky; top: 0; z-index: 1; }
+.report-detail-table .data-table th, .report-detail-table .data-table td { text-align: left; }
+.report-detail-table .data-table td { overflow-wrap: anywhere; }
+.report-detail-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+@media (max-width: 950px) {
+  .adaptive-charts { grid-template-columns: minmax(0, 1fr); }
+}

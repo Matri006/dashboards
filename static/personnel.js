@@ -2,10 +2,6 @@
 const reports = JSON.parse(document.getElementById('report-data').textContent);
 const $ = id => document.getElementById(id);
 const fmt = value => value === null ? '-' : new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 1}).format(value);
-const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
-  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-}[character]));
-
 const metrics = [
   ['headcount', 'Среднесписочная численность'],
   ['dismissed', 'Уволено за период'],
@@ -45,9 +41,15 @@ function renderReport(report) {
     empty: 'В отчёте не указаны причины увольнения.',
   });
 
-  $('personnel-detail-body').innerHTML = data.records.map(row =>
-    `<tr class="${row.total ? 'personnel-total' : ''}"><td class="${row.subcategory ? 'personnel-subcategory' : ''}">${escapeHtml(row.role)}</td>${metrics.map(([key]) => `<td>${fmt(row[key])}</td>`).join('')}<td>${escapeHtml(row.reasons || '-')}</td></tr>`
-  ).join('') || '<tr><td colspan="5">Строки категорий не найдены</td></tr>';
+  const tables = data.records.length ? [{
+    title: 'Движение персонала по категориям',
+    columns: ['Категория персонала', ...metrics.map(([, label]) => label), 'Причины увольнения'],
+    rows: data.records.map(row => [row.role, ...metrics.map(([key]) => row[key]), row.reasons || null]),
+    rowClasses: data.records.map(row => row.total ? 'personnel-total' : row.subcategory ? 'personnel-subcategory' : ''),
+  }] : [];
+  DashboardUI.renderDetailTables($('personnel-detail'), tables, {
+    filename: report.filename, note: 'Подкатегории показаны отдельно от итогов по основным категориям.',
+  });
 }
 
 if (reports.length) DashboardUI.bindReportPicker(reports, renderReport);

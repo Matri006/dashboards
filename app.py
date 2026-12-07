@@ -6,11 +6,12 @@ from pathlib import Path
 import os
 from secrets import token_hex
 
-from flask import Flask, redirect, render_template, request, url_for, session, send_file
+from flask import Flask, abort, redirect, render_template, request, url_for, session, send_file
 from openpyxl.utils.exceptions import InvalidFileException
 
+from additional_reports import CHARTS
 from analyzer import analyze_file
-from detector import PROFILES
+from detector import PROFILES, PROFILE_BY_CODE
 import report_store
 
 
@@ -21,11 +22,25 @@ DEMO_FILE = Path(__file__).parent / "examples" / "Зафарова_демо.xlsx
 TRAINING_DEMO_FILE = DEMO_FILE.with_name("Обучение_демо.xlsx")
 YOUTH_DEMO_FILE = DEMO_FILE.with_name("Шиголина_демо.xlsx")
 PERSONNEL_FILE = DEMO_FILE.with_name("10. УРП Движение персонала в возрасте до 35 лет.xlsx")
-ADDITIONAL_DASHBOARDS = {"F10": "personnel", "F09": "youth"}
-REPORT_ENDPOINTS = {"F01": "training", **ADDITIONAL_DASHBOARDS}
+ADDITIONAL_DEMOS = {code: DEMO_FILE.parent / "reports" / f"{code}_демо.xlsx" for code in CHARTS}
+ADDITIONAL_DASHBOARDS = {"F10": "personnel", "F09": "youth", **dict.fromkeys(CHARTS, "other_reports")}
+REPORT_ENDPOINTS = {"F01": "training", "F02A": "dashboards", **ADDITIONAL_DASHBOARDS}
 app.config["MAX_CONTENT_LENGTH"] = 210 * 1024 * 1024
 MAX_FILES = 20
 MAX_FILE_SIZE = 10 * 1024 * 1024
+
+
+def report_url(code, filename=None):
+    endpoint = REPORT_ENDPOINTS[code]
+    values = {"form": code} if endpoint == "other_reports" else {}
+    if filename is not None:
+        values["file"] = filename
+    return url_for(endpoint, **values)
+
+
+@app.context_processor
+def report_navigation():
+    return {"navigation_profiles": PROFILES, "report_url": report_url}
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -49,20 +64,19 @@ def index():
                     results.append(result)
                 except (ValueError, InvalidFileException, BadZipFile, OSError, KeyError):
                     results.append({"filename": file.filename, "error": "Не удалось прочитать файл. Проверьте, что это исправная книга .xlsx."})
-            if results and all(result.get("profile") and result["profile"].code != "FEX" for result in results):
+            if results and all(result.get("profile") for result in results):
                 session.pop("demo_mode", None)
                 session["report_key"] = report_store.save(results)
                 codes = {result["profile"].code for result in results}
-                target = next((endpoint for code, endpoint in ADDITIONAL_DASHBOARDS.items()
-                               if code in codes), "dashboards")
-                return redirect(url_for(target))
+                priority = (*ADDITIONAL_DASHBOARDS, "F02A", "F01")
+                target = next(code for code in priority if code in codes)
+                return redirect(report_url(target))
     return render_template("index.html", profiles=PROFILES, results=results, page_error=page_error)
 
 
 @app.route("/dashboards")
 def dashboards():
-    reports = [report for report in current_reports() if report["code"] not in ADDITIONAL_DASHBOARDS]
-    reports.sort(key=lambda report: report["code"] != "F02A")
+    reports = [report for report in current_reports() if report["code"] == "F02A"]
     return render_template("dashboards.html", reports=reports, active="students")
 
 
@@ -74,7 +88,7 @@ def current_reports():
                 "title": r["profile"].title, "demo": r.get("demo", False),
                 "students": r.get("students"), "chart": r.get("chart"),
                 "analytics": r.get("analytics"), "youth": r.get("youth"), "personnel": r.get("personnel"),
-                "endpoint": REPORT_ENDPOINTS.get(r["profile"].code, "dashboards"),
+                "additional": r.get("additional"),
                 "sheets": r["sheets"], "warnings": r["warnings"]} for r in results]
 
 
@@ -104,6 +118,39 @@ def personnel():
     return render_template("personnel.html", reports=reports, active="personnel")
 
 
+@app.get("/other-reports")
+def other_reports():
+    code = request.args.get("form")
+    reports = [report for report in current_reports() if report["code"] in CHARTS]
+    if not code:
+        filename = request.args.get("file")
+        selected = next((report for report in reports if report["filename"] == filename), None)
+        if selected:
+            return redirect(report_url(selected["code"], filename))
+        return redirect(report_url(reports[0]["code"] if reports else next(iter(CHARTS))))
+
+    if code not in CHARTS:
+        abort(404)
+    return render_template("other_reports.html", profile=PROFILE_BY_CODE[code], active_form=code,
+                           reports=[report for report in reports if report["code"] == code])
+
+
+@app.post("/other-reports/demo")
+def other_reports_demo():
+    code = request.args.get("form")
+    if code and code not in CHARTS:
+        abort(404)
+    return activate_demo("other_reports", **({"form": code} if code else {}))
+
+
+@app.get("/other-reports/demo/<code>")
+def download_other_demo(code):
+    path = ADDITIONAL_DEMOS.get(code)
+    if path is None:
+        abort(404)
+    return send_file(path, as_attachment=True)
+
+
 @app.get("/data-quality")
 def quality():
     return render_template("quality.html", reports=current_reports(), active="quality")
@@ -124,15 +171,15 @@ def personnel_demo():
     return activate_demo("personnel")
 
 
-def activate_demo(endpoint):
+def activate_demo(endpoint, **values):
     session["demo_mode"] = True
-    return redirect(url_for(endpoint))
+    return redirect(url_for(endpoint, **values))
 
 
 @lru_cache(maxsize=1)
 def demo_reports():
     reports = tuple(analyze_file(path.name, path.read_bytes()) for path in
-                    (DEMO_FILE, TRAINING_DEMO_FILE, YOUTH_DEMO_FILE, PERSONNEL_FILE))
+                    (DEMO_FILE, TRAINING_DEMO_FILE, YOUTH_DEMO_FILE, PERSONNEL_FILE, *ADDITIONAL_DEMOS.values()))
     for report in reports:
         report["demo"] = True
     return reports

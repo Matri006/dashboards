@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const fmt = v => v === null ? '-' : new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 1}).format(v);
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sum = (rows,key) => {const values=rows.map(r=>r[key]).filter(v=>typeof v === 'number');return values.length ? values.reduce((a,b)=>a+b,0) : null;};
-const {bindChartPoints, bindReportPicker, renderColumns} = DashboardUI;
+const {bindChartPoints, bindReportPicker, renderColumns, renderDetailTables} = DashboardUI;
 let current, filtered = [], trainingGroups = [];
 const filters = [['year-filter','year','Все годы'],['university-filter','university','Все организации'],['program-filter','program','Все программы']];
 
@@ -18,11 +18,12 @@ function loadReport(report) {
   $('student-content').hidden=!students;
   $('filters').hidden=!students;
   $('other-content').hidden=students;
+  $('training-detail').hidden = students;
   if(!students){
     trainingGroups = getTrainingGroups(current);
     const hasPrograms = Boolean(current.analytics);
     $('training-course-legend').hidden = !hasPrograms;
-    $('training-controls').hidden = !trainingGroups.some(group => group.series.some(([, value]) => value !== null));
+    $('training-controls').hidden = !trainingGroups.length;
     fillOptions('training-month', trainingGroups.map(group => group.name), 'Все месяцы', '');
     renderTraining();
     return;
@@ -61,16 +62,31 @@ function getTrainingGroups(report) {
   return Array.from(groups, ([name, series]) => ({name, series}));
 }
 
+function renderTrainingDetail(month, groups) {
+  const details = current.analytics?.tables.find(table => table.id === 'detail')?.rows;
+  const rows = details
+    ? details.filter(row => (!month || row.month === month) &&
+        [row.hours, row.completed, row.in_progress].some(value => value !== null))
+      .map(row => [row.month, row.program, row.hours, row.completed, row.in_progress])
+    : groups.map(group => [group.name, group.series[0][1]]);
+  const columns = details
+    ? ['Месяц', 'Программа', 'Часы', 'Завершили обучение', 'Продолжают обучение']
+    : ['Месяц', 'Завершили обучение'];
+  renderDetailTables($('training-detail'), rows.length ? [{title: 'Обучение по месяцам', columns, rows}] : [],
+                     {filename: current.filename});
+}
+
 function renderTraining() {
   const container = $('training-chart');
-  const values = trainingGroups.flatMap(group => group.series.map(([, value]) => value)).filter(value => value !== null);
-  if (!values.length) {
-    container.innerHTML = '<div class="empty-chart">В отчёте нет данных о завершивших обучение.</div>';
-    return;
-  }
   const month = $('training-month').value;
   const groups = trainingGroups.filter(group => !month || month === group.name);
-  renderColumns(container, groups, values, {multiple: true});
+  const values = trainingGroups.flatMap(group => group.series.map(([, value]) => value)).filter(value => value !== null);
+  if (groups.some(group => group.series.some(([, value]) => value !== null))) {
+    renderColumns(container, groups, values, {multiple: true});
+  } else {
+    container.innerHTML = '<div class="empty-chart">В отчёте нет данных о завершивших обучение за выбранный период.</div>';
+  }
+  renderTrainingDetail(month, groups);
 }
 
 function renderComparison() {

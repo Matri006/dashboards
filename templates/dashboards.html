@@ -54,6 +54,7 @@
         </div>
         <div id="training-chart"></div>
       </section>
+      <div id="training-detail" hidden></div>
       <footer>Пустые значения обозначены «-» и не заменяются нулями. <a href="{{ url_for('download_training_demo' if active == 'training' else 'download_demo') }}">Скачать пример Excel</a></footer>
       {% else %}
       {% if active == 'training' %}

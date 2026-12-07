@@ -33,7 +33,7 @@
 </section>
 <h2>Отчёты</h2>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Список отчётов"><table class="data-table report-table"><thead><tr><th scope="col">Файл / направление</th><th scope="col">Форма</th><th scope="col">Листы</th><th scope="col">Данные</th><th scope="col">Действие</th></tr></thead><tbody>
-{% for r in reports %}<tr><td>{{ r.filename }}<small class="muted">{{ r.title }}{% if r.demo %} · ДЕМО{% endif %}</small></td><td>{{ r.code }}</td><td>{{ r.sheets | length }}</td><td>{{ 'Есть замечания' if r.warnings else 'Прочитаны' }}</td><td><a class="text-action" href="{{ url_for(r.endpoint, file=r.filename) }}">Открыть</a></td></tr>{% else %}<tr><td colspan="5">Загрузите Excel или откройте демонстрационный отчёт.</td></tr>{% endfor %}
+{% for r in reports %}<tr><td>{{ r.filename }}<small class="muted">{{ r.title }}{% if r.demo %} · ДЕМО{% endif %}</small></td><td>{{ r.code }}</td><td>{{ r.sheets | length }}</td><td>{{ 'Есть замечания' if r.warnings else 'Прочитаны' }}</td><td><a class="text-action" href="{{ report_url(r.code, r.filename) }}">Открыть</a></td></tr>{% else %}<tr><td colspan="5">Загрузите Excel или откройте демонстрационный отчёт.</td></tr>{% endfor %}
 </tbody></table></div>
 <div class="page-actions"><a class="button button--primary" href="{{ url_for('index') }}">Загрузить XLSX</a><form method="post" action="{{ url_for('demo') }}"><button class="button" type="submit">Открыть демо-дашборд →</button></form></div>
 {% endblock %}

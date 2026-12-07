@@ -1,7 +1,8 @@
 'use strict';
 
 const DashboardUI = (() => {
-  const fmt = v => v === null ? '-' : new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2}).format(v);
+  const formatter = new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2});
+  const fmt = value => value === null ? '-' : formatter.format(value);
   const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function bindReportPicker(reports, render) {
@@ -93,6 +94,9 @@ const DashboardUI = (() => {
     }
     const values = scaleValues ?? groups.flatMap(group => group.series.map(([, value]) => value ?? 0));
     const {percent, ticks} = columnScale(values);
+    const seriesCount = groups.reduce((max, group) => Math.max(max, group.series.length), 0);
+    const compact = groups.length <= Math.max(3, 6 - seriesCount);
+    const groupWidth = Math.max(86, seriesCount * 48 + 4);
     const display = value => value === null ? 'нет значения' : `${fmt(value)}${unit ? ' ' + unit : ''}`;
     const zero = percent(0);
     const points = [];
@@ -114,7 +118,7 @@ const DashboardUI = (() => {
     const axis = ticks.map(value => `<span style="top:${percent(value)}%">${fmt(value)}</span>`).join('');
     const lines = ticks.map(value => `<i class="${value === 0 ? 'is-zero' : ''}" style="top:${percent(value)}%"></i>`).join('');
     const hint = multiple ? 'Выберите один или несколько столбцов, чтобы увидеть сумму.' : 'Выберите столбец, чтобы увидеть значение.';
-    container.innerHTML = `<div class="column-widget"><div class="column-chart">
+    container.innerHTML = `<div class="column-widget${compact ? ' column-widget--compact' : ''}" style="--compact-group-width:${groupWidth}px"><div class="column-chart">
       <div class="column-axis" aria-hidden="true">${axis}</div>
       <div class="column-scroll" tabindex="0" role="region" aria-label="Столбцы диаграммы">
         <div class="column-plot"><div class="column-grid" aria-hidden="true">${lines}</div>${columns}</div>
@@ -139,5 +143,95 @@ const DashboardUI = (() => {
     }, {multiple, reset: container.querySelector('.column-reset')});
   }
 
-  return {bindChartPoints, bindReportPicker, renderColumns};
+  function saveTableCsv(filename, columns, rows) {
+    const cell = value => {
+      const content = typeof value === 'string' && /^[\s\u0000-\u001f]*[=+@-]/u.test(value) ? "'" + value : String(value ?? '');
+      return '"' + content.replaceAll('"', '""') + '"';
+    };
+    const csv = [columns, ...rows].map(row => row.map(cell).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}));
+    const download = document.createElement('a');
+    download.href = url;
+    download.download = filename.replace(/[<>:"/\\|?*]/g, '_') + '.csv';
+    download.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderDetailTables(container, tables, {filename, note = ''} = {}) {
+    const stem = filename.replace(/\.xlsx$/i, '');
+    const perPage = 50;
+    container.innerHTML = `<section class="panel report-detail">
+      <div class="panel-heading"><div><h2>Детализация отчёта</h2>${note ? `<p>${escapeHtml(note)}</p>` : ''}</div></div>
+      ${tables.length ? '' : '<p class="muted">Нет заполненных строк.</p>'}
+    </section>`;
+    const detail = container.firstElementChild;
+    for (const table of tables) {
+      const block = document.createElement('div');
+      block.className = 'report-detail-table';
+      block.innerHTML = `
+        <h3>${escapeHtml(table.title)}</h3>
+        <div class="report-detail-controls">
+          <label><span class="visually-hidden">Поиск: ${escapeHtml(table.title)}</span><input type="search" class="search-input" placeholder="Поиск по таблице"></label>
+          <span class="detail-count muted" aria-live="polite"></span>
+          <button type="button" class="button detail-download">Скачать CSV</button>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="${escapeHtml(table.title)}">
+          <table class="data-table" style="--detail-width:${table.columns.length * 106}px">
+            <thead><tr>${table.columns.map(name => `<th scope="col">${escapeHtml(name)}</th>`).join('')}</tr></thead><tbody></tbody>
+          </table>
+        </div>
+        <div class="report-detail-pages" hidden>
+          <button type="button" class="button detail-prev">Назад</button>
+          <span class="detail-range" aria-live="polite"></span>
+          <button type="button" class="button detail-next">Далее</button>
+        </div>`;
+      detail.append(block);
+
+      const search = block.querySelector('input');
+      const count = block.querySelector('.detail-count');
+      const download = block.querySelector('.detail-download');
+      const body = block.querySelector('tbody');
+      const scroll = block.querySelector('.table-scroll');
+      const pages = block.querySelector('.report-detail-pages');
+      const previous = block.querySelector('.detail-prev');
+      const next = block.querySelector('.detail-next');
+      const range = block.querySelector('.detail-range');
+      const normalize = value => String(value ?? '').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+      const rows = table.rows.map((values, i) => ({values, type: table.rowClasses?.[i] ?? ''}));
+      let matches = rows;
+      let page = 0;
+
+      function draw() {
+        const first = page * perPage;
+        const batch = matches.slice(first, first + perPage);
+        const columnCount = table.columns.length;
+        body.innerHTML = batch.map(({values, type}) => `<tr class="${escapeHtml(type)}">${values.map(value =>
+          `<td>${escapeHtml(typeof value === 'number' || value === null ? fmt(value) : value)}</td>`).join('')}</tr>`).join('')
+          || `<tr><td colspan="${columnCount}">Нет строк по выбранному запросу</td></tr>`;
+        count.textContent = `Строк: ${matches.length} из ${rows.length}`;
+        download.disabled = matches.length === 0;
+        pages.hidden = matches.length <= perPage;
+        range.textContent = `${first + 1}–${first + batch.length} из ${matches.length}`;
+        previous.disabled = page === 0;
+        next.disabled = first + batch.length >= matches.length;
+        scroll.scrollTop = 0;
+      }
+
+      search.addEventListener('input', () => {
+        const query = normalize(search.value).trim();
+        matches = query ? rows.filter(row => row.values.some(value => normalize(value).includes(query))) : rows;
+        page = 0;
+        draw();
+      });
+      previous.addEventListener('click', () => { page--; draw(); });
+      next.addEventListener('click', () => { page++; draw(); });
+      download.addEventListener('click', () => {
+        const name = tables.length > 1 ? stem + ' — ' + table.title : stem;
+        saveTableCsv(name, table.columns, matches.map(row => row.values));
+      });
+      draw();
+    }
+  }
+
+  return {bindChartPoints, bindReportPicker, renderColumns, renderDetailTables};
 })();

@@ -5,7 +5,7 @@
 .column-button.youth-plan { --color: var(--youth-plan); }
 .column-button.youth-actual { --color: var(--youth-actual); }
 .column-button.youth-reason { --color: #89514a; }
-.youth-charts .column-group, #reason-chart .column-group { flex-basis: 152px; width: 152px; }
+.youth-charts, #reason-chart { --chart-group-width: 152px; }
 .youth-charts .panel, .youth-reason-panel { border: 1px solid #b4c1ce; border-radius: var(--radius-8); }
 .youth-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .youth-charts h2, .youth-reason-panel h2 { font-weight: 700; }
@@ -23,7 +23,8 @@
 .youth-table .youth-reason { display: block; margin-bottom: 8px; font-size: .875rem; }
 .youth-note { color: var(--odk-muted); font-size: .875rem; line-height: 1.6; }
 .youth-note p + p { margin-top: 8px; }
-@media (max-width: 1200px) { .youth-charts { grid-template-columns: minmax(0, 1fr); } }
+.youth-reason-panel:has(.column-widget--compact) { max-width: 680px; }
+@media (max-width: 920px) { .youth-charts { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .youth-detail .panel-heading { align-items: flex-start; flex-direction: column; }
 }
