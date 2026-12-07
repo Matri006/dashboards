@@ -24,7 +24,7 @@ function renderReport(report) {
     `<article class="metric"><h2 class="metric__label">${label}</h2><p class="metric__value">${fmt(data.totals[key])}</p><p class="metric__note">По строке «ИТОГО», человек</p></article>`
   ).join('');
 
-  const categories = data.records.filter(row => !row.total && !row.subcategory
+  const categories = (data.category_totals ?? data.records).filter(row => !row.total && !row.subcategory
     && metrics.some(([key]) => row[key] !== null)).map(row => ({
     name: row.role, series: metrics.map(([key, label]) => [label, row[key], colors[key]]),
   }));
@@ -43,8 +43,8 @@ function renderReport(report) {
 
   const tables = data.records.length ? [{
     title: 'Движение персонала по категориям',
-    columns: ['Категория персонала', ...metrics.map(([, label]) => label), 'Причины увольнения'],
-    rows: data.records.map(row => [row.role, ...metrics.map(([key]) => row[key]), row.reasons || null]),
+    columns: [...(report.combined ? ['Файл'] : []), 'Категория персонала', ...metrics.map(([, label]) => label), 'Причины увольнения'],
+    rows: data.records.map(row => [...(report.combined ? [row.source_file] : []), row.role, ...metrics.map(([key]) => row[key]), row.reasons || null]),
     rowClasses: data.records.map(row => row.total ? 'personnel-total' : row.subcategory ? 'personnel-subcategory' : ''),
   }] : [];
   DashboardUI.renderDetailTables($('personnel-detail'), tables, {

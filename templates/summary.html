@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Сводка · ОДК - Контур развития{% endblock %}
 {% block content %}
-<header class="page-heading"><h1>Сводка{% if reports and reports | rejectattr('demo') | list | length == 0 %} · демо{% endif %}</h1><p class="page-heading__subtitle">Каждый отчёт открывается и рассчитывается отдельно.</p></header>
+<header class="page-heading"><h1>Сводка{% if reports and reports | rejectattr('demo') | list | length == 0 %} · демо{% endif %}</h1><p class="page-heading__subtitle">Открывайте отдельные файлы или общий дашборд нескольких отчётов одной формы.</p></header>
 <div class="summary-analytics">
   <section class="panel">
     <header class="panel-heading"><h2>Состав набора</h2><p class="panel-heading__meta">Файлы по формам</p></header>
@@ -21,6 +21,7 @@
       <progress class="program-progress" value="{{ group.list | length }}" max="{{ reports | length }}" aria-labelledby="profile-{{ loop.index }}">{{ group.list | length }}</progress>
       <span class="program-row__value">{{ group.list | length }}</span>
     </div>
+    {% if group.list | length > 1 %}<p><a class="text-action" href="{{ report_url(group.grouper, '__all__') }}">Общий дашборд · {{ group.list[0].title }}</a></p>{% endif %}
     {% else %}<p class="muted">Нет отчётов для выбранной формы.</p>{% endfor %}
   </section>
   <aside class="report-attention"><p class="report-attention__value">{{ warning_count }}</p><h2>замечаний обработки</h2><p class="report-attention__details">Проверяйте заполненность исходных данных перед использованием показателей.</p><a class="button report-attention__link" href="{{ url_for('quality') }}">Открыть качество данных</a></aside>

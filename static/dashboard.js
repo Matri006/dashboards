@@ -6,6 +6,10 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;'
 const sum = (rows,key) => {const values=rows.map(r=>r[key]).filter(v=>typeof v === 'number');return values.length ? values.reduce((a,b)=>a+b,0) : null;};
 const {bindChartPoints, bindReportPicker, renderColumns, renderDetailTables} = DashboardUI;
 let current, filtered = [], trainingGroups = [];
+const trainingProgramClass = program => {
+  const index = ['Базовый курс', 'Продвинутый курс', 'Периодический курс'].indexOf(program);
+  return index < 0 ? 'trained' : `course-${index + 1}`;
+};
 const filters = [['year-filter','year','Все годы'],['university-filter','university','Все организации'],['program-filter','program','Все программы']];
 
 function loadReport(report) {
@@ -23,6 +27,11 @@ function loadReport(report) {
     trainingGroups = getTrainingGroups(current);
     const hasPrograms = Boolean(current.analytics);
     $('training-course-legend').hidden = !hasPrograms;
+    if (hasPrograms) {
+      const details = current.analytics.tables.find(table => table.id === 'detail')?.rows ?? [];
+      $('training-course-legend').innerHTML = [...new Set(details.map(row => row.program))]
+        .map(program => `<span><i class="${trainingProgramClass(program)}"></i>${escapeHtml(program)}</span>`).join('');
+    }
     $('training-controls').hidden = !trainingGroups.length;
     fillOptions('training-month', trainingGroups.map(group => group.name), 'Все месяцы', '');
     renderTraining();
@@ -55,22 +64,24 @@ function getTrainingGroups(report) {
   }
   const groups = new Map();
   for (const {month, program, completed} of details) {
-    if (!groups.has(month)) groups.set(month, []);
+    if (!groups.has(month)) groups.set(month, new Map());
     const series = groups.get(month);
-    series.push([program, completed, `course-${series.length + 1}`]);
+    const previous = series.get(program) ?? null;
+    series.set(program, sum([{value: previous}, {value: completed}], 'value'));
   }
-  return Array.from(groups, ([name, series]) => ({name, series}));
+  return Array.from(groups, ([name, series]) => ({name, series: Array.from(series,
+    ([program, value]) => [program, value, trainingProgramClass(program)])}));
 }
 
 function renderTrainingDetail(month, groups) {
-  const details = current.analytics?.tables.find(table => table.id === 'detail')?.rows;
+  const details = current.training_source_rows ?? current.analytics?.tables.find(table => table.id === 'detail')?.rows;
   const rows = details
     ? details.filter(row => (!month || row.month === month) &&
         [row.hours, row.completed, row.in_progress].some(value => value !== null))
-      .map(row => [row.month, row.program, row.hours, row.completed, row.in_progress])
+      .map(row => [...(current.combined ? [row.source_file] : []), row.month, row.program, row.hours, row.completed, row.in_progress])
     : groups.map(group => [group.name, group.series[0][1]]);
   const columns = details
-    ? ['Месяц', 'Программа', 'Часы', 'Завершили обучение', 'Продолжают обучение']
+    ? [...(current.combined ? ['Файл'] : []), 'Месяц', 'Программа', 'Часы', 'Завершили обучение', 'Продолжают обучение']
     : ['Месяц', 'Завершили обучение'];
   renderDetailTables($('training-detail'), rows.length ? [{title: 'Обучение по месяцам', columns, rows}] : [],
                      {filename: current.filename});
@@ -119,7 +130,7 @@ function render(){
   renderComparison();
   renderStatus();
   $('row-count').textContent=filtered.length;
-  $('detail-body').innerHTML=filtered.map(r=>`<tr><td><strong>${escapeHtml(r.university)}</strong><small>${escapeHtml(r.program)}</small></td><td>${escapeHtml(r.year)}</td>${['plan','quota','contracts','studying','employed','terminated'].map(k=>`<td class="${k==='contracts'?'contract-cell':''}">${fmt(r[k])}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="8">Нет заполненных строк по выбранным фильтрам</td></tr>';
+  $('detail-body').innerHTML=filtered.map(r=>`<tr><td><strong>${escapeHtml(r.university)}</strong><small>${escapeHtml(r.program)}</small>${r.source_file ? `<small class="muted">Файл: ${escapeHtml(r.source_file)}</small>` : ''}</td><td>${escapeHtml(r.year)}</td>${['plan','quota','contracts','studying','employed','terminated'].map(k=>`<td class="${k==='contracts'?'contract-cell':''}">${fmt(r[k])}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="8">Нет заполненных строк по выбранным фильтрам</td></tr>';
 }
 
 function renderStatus() {
@@ -177,6 +188,7 @@ function renderStatus() {
 function exportCsv(){
   const keys=['university','program','year','plan','quota','contracts','studying','employed','terminated'];
   const header=['Организация','Программа','Год','План','Квоты','Договоры','Обучаются','Трудоустроены','Расторгнуты'];
+  if(current.combined){keys.unshift('source_file');header.unshift('Файл');}
   const cell=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';
   const csv=[header,...filtered.map(r=>keys.map(k=>r[k]))].map(row=>row.map(cell).join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));

@@ -9,11 +9,17 @@ const DashboardUI = (() => {
     const select = document.getElementById('report-select');
     const url = new URL(window.location.href);
     const requested = url.searchParams.get('file');
-    const index = reports.findIndex(report => report.filename === requested);
+    const reportKey = report => report.selection_key ?? report.filename;
+    const index = reports.findIndex(report => reportKey(report) === requested);
     if (index >= 0) select.value = String(index);
-    const show = () => render(reports[Number(select.value)]);
+    const show = () => {
+      const report = reports[Number(select.value)];
+      const note = document.getElementById('combined-report-note');
+      if (note) note.hidden = !report.combined;
+      render(report);
+    };
     select.addEventListener('change', () => {
-      url.searchParams.set('file', reports[Number(select.value)].filename);
+      url.searchParams.set('file', reportKey(reports[Number(select.value)]));
       window.history.replaceState(null, '', url);
       show();
     });

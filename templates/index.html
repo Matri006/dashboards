@@ -13,6 +13,7 @@
   <section class="panel upload-panel">
     <form method="post" enctype="multipart/form-data">
       <div><label for="files">Excel-файлы</label><input id="files" name="files" type="file" accept=".xlsx" multiple required><small class="muted">До 20 файлов по 10 МБ. Поддерживается .xlsx.</small></div>
+      <p class="muted">Выберите несколько файлов одной формы, чтобы открыть общий дашборд. В выборе источника останется доступен каждый файл отдельно.</p>
       <div><label for="form_type">Тип формы</label><select id="form_type" name="form_type"><option value="">Определить автоматически</option>{% for profile in profiles %}<option value="{{ profile.code }}">{{ profile.code }} - {{ profile.title }}</option>{% endfor %}</select><small class="muted">Выберите вручную, если автоматическое определение не сработало.</small></div>
       <button class="button button--primary" type="submit">Проанализировать</button>
     </form>

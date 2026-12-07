@@ -11,6 +11,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 
 from additional_reports import CHARTS
 from analyzer import analyze_file
+from combined_reports import combine_reports
 from detector import PROFILES, PROFILE_BY_CODE
 import report_store
 
@@ -76,7 +77,7 @@ def index():
 
 @app.route("/dashboards")
 def dashboards():
-    reports = [report for report in current_reports() if report["code"] == "F02A"]
+    reports = dashboard_reports("F02A")
     return render_template("dashboards.html", reports=reports, active="students")
 
 
@@ -92,6 +93,11 @@ def current_reports():
                 "sheets": r["sheets"], "warnings": r["warnings"]} for r in results]
 
 
+def dashboard_reports(code):
+    reports = [report for report in current_reports() if report["code"] == code]
+    return [combine_reports(reports), *reports] if len(reports) > 1 else reports
+
+
 @app.get("/summary")
 def summary():
     reports = current_reports()
@@ -102,19 +108,19 @@ def summary():
 
 @app.get("/training")
 def training():
-    reports = [r for r in current_reports() if r["code"] == "F01"]
+    reports = dashboard_reports("F01")
     return render_template("dashboards.html", reports=reports, active="training")
 
 
 @app.get("/youth")
 def youth():
-    reports = [report for report in current_reports() if report["code"] == "F09"]
+    reports = dashboard_reports("F09")
     return render_template("youth.html", reports=reports, active="youth")
 
 
 @app.get("/personnel")
 def personnel():
-    reports = [report for report in current_reports() if report["code"] == "F10"]
+    reports = dashboard_reports("F10")
     return render_template("personnel.html", reports=reports, active="personnel")
 
 
@@ -132,7 +138,7 @@ def other_reports():
     if code not in CHARTS:
         abort(404)
     return render_template("other_reports.html", profile=PROFILE_BY_CODE[code], active_form=code,
-                           reports=[report for report in reports if report["code"] == code])
+                           reports=dashboard_reports(code))
 
 
 @app.post("/other-reports/demo")

@@ -43,6 +43,10 @@ function youthCsv(rows) {
   const header = ['Мероприятие', 'Плановый срок', 'Фактический срок', 'Причина отклонения сроков', 'Бюджет: план, руб.',
     'Бюджет: факт, руб.', 'Причина отклонения бюджета', 'Участники: план, чел.', 'Участники: факт, чел.',
     'Причина отклонения участников', 'Ключевой показатель: план', 'Ключевой показатель: факт'];
+  if (rows.some(row => row.source_file !== undefined)) {
+    keys.unshift('source_file');
+    header.unshift('Файл');
+  }
   const cell = value => {
     let text = String(value ?? '');
     // Neutralize formulas even when the formula marker follows whitespace/control characters.
@@ -106,7 +110,7 @@ if (typeof document !== 'undefined') {
       const delay = row.delay_days === null ? '' : row.delay_days > 0 ? `Позже плана на ${fmt(row.delay_days)} дн.` : row.delay_days < 0 ? `Раньше плана на ${fmt(-row.delay_days)} дн.` : 'В плановый срок';
       const reasons = [['Сроки', row.timing_reason], ['Бюджет', row.budget_reason], ['Участники', row.participants_reason]]
         .filter(([, value]) => value).map(([label, value]) => `<span class="youth-reason">${label}: ${escape(value)}</span>`).join('');
-      return `<tr><td><strong>${escape(row.event)}</strong><span class="status">${escape(row.status)}</span></td><td>${escape(displayDate(row.planned_date))}<span class="youth-fact">${escape(displayDate(row.actual_date))}</span><small>${delay}</small></td><td>${fmt(row.budget_plan)}<span class="youth-fact">${fmt(row.budget_actual)}</span></td><td>${fmt(row.participants_plan)}<span class="youth-fact">${fmt(row.participants_actual)}</span></td><td>${escape(row.indicator_plan || '—')}<span class="youth-fact">${escape(row.indicator_actual || '—')}</span></td><td>${reasons || '—'}</td></tr>`;
+      return `<tr><td><strong>${escape(row.event)}</strong>${row.source_file ? `<small class="muted">Файл: ${escape(row.source_file)}</small>` : ''}<span class="status">${escape(row.status)}</span></td><td>${escape(displayDate(row.planned_date))}<span class="youth-fact">${escape(displayDate(row.actual_date))}</span><small>${delay}</small></td><td>${fmt(row.budget_plan)}<span class="youth-fact">${fmt(row.budget_actual)}</span></td><td>${fmt(row.participants_plan)}<span class="youth-fact">${fmt(row.participants_actual)}</span></td><td>${escape(row.indicator_plan || '—')}<span class="youth-fact">${escape(row.indicator_actual || '—')}</span></td><td>${reasons || '—'}</td></tr>`;
     }).join('') || '<tr><td colspan="6">Нет мероприятий по выбранным фильтрам.</td></tr>';
     $('export-csv').disabled = !filtered.length;
   }
