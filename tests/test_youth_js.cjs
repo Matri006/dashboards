@@ -70,7 +70,11 @@ test('page initializes, filters every view, exports and handles an empty result'
   const context = {
     document: {getElementById: id => elements[id], createElement: () => new Element(), body: new Element()},
     Option: class {constructor(text, value) { this.text = text; this.value = value; }},
-    window: {location: {search: ''}}, URLSearchParams, Intl,
+    DashboardUI: {
+      bindReportPicker: (reports, render) => render(reports[0]),
+      renderColumns: (element, groups) => { element.groups = groups; },
+    },
+    Intl,
     Blob: class {constructor(parts) { exported = parts.join(''); }},
     URL: {createObjectURL: () => 'blob:example', revokeObjectURL: () => {}},
     setTimeout: callback => callback(),
@@ -85,8 +89,7 @@ test('page initializes, filters every view, exports and handles an empty result'
   elements['status-filter'].value = 'Факт заполнен';
   elements['year-filter'].listeners.change();
   assert.equal(elements['row-count'].textContent, 1);
-  assert.ok(elements['budget-chart'].innerHTML.includes('Хакатон'));
-  assert.ok(!elements['budget-chart'].innerHTML.includes('Встреча'));
+  assert.deepEqual(Array.from(elements['budget-chart'].groups, group => group.name), ['Хакатон']);
   elements['export-csv'].listeners.click();
   assert.ok(exported.includes('Хакатон'));
   assert.ok(!exported.includes('Встреча'));

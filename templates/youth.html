@@ -2,21 +2,18 @@
 {% block title %}Работа с молодёжью · ОДК{% endblock %}
 {% block scripts %}
 <link rel="stylesheet" href="{{ url_for('static', filename='youth.css') }}">
+<script src="{{ url_for('static', filename='dashboard-ui.js') }}" defer></script>
 <script src="{{ url_for('static', filename='youth.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 <header class="page-heading">
-  <p class="eyebrow">КОНТУР РАЗВИТИЯ / МЕРОПРИЯТИЯ</p>
+
   <h1>Работа с молодёжью</h1>
-  <p class="page-heading__subtitle">От плана к результату: бюджет, участники и сроки мероприятий.</p>
-  <span class="status form-tag">F09 · Отчёт Шиголиной</span>
+  <p class="page-heading__subtitle">Бюджет, участники и сроки мероприятий.</p>
+
 </header>
 {% if reports %}
-<section class="source-panel" aria-label="Источник данных">
-  <div class="file-icon">X</div>
-  <div class="source-info"><span class="mini-label">ИСТОЧНИК ДАННЫХ</span><label class="visually-hidden" for="report-select">Отчёт</label><select id="report-select">{% for report in reports %}<option value="{{ loop.index0 }}">{{ report.filename }}</option>{% endfor %}</select></div>
-  <span class="demo-tag" id="demo-tag" hidden>Демо · вымышленные данные</span>
-</section>
+{% include 'report_source.html' %}
 <div id="warnings" role="status"></div>
 <section class="filters youth-filters" aria-label="Фильтры мероприятий">
   <label>Год по плану<select id="year-filter" class="filter-select"><option value="">Все годы</option></select></label>
@@ -25,23 +22,23 @@
   <button id="reset-filters" class="text-action" type="button">Сбросить</button>
 </section>
 <p id="filter-summary" class="muted" role="status" aria-live="polite"></p>
-<section id="youth-kpis" class="metrics youth-metrics" aria-label="Показатели выбранных мероприятий"></section>
 <div class="youth-charts">
   <section class="panel">
     <header class="panel-heading"><div><h2>Бюджет мероприятий</h2><p>План и факт, рублей</p></div></header>
-    <div class="legend"><span><i style="--color:var(--odk-line)"></i>План</span><span><i style="--color:var(--odk-accent)"></i>Факт</span></div>
+    <div class="legend"><span><i style="--color:var(--youth-plan)"></i>План</span><span><i style="--color:var(--youth-actual)"></i>Факт</span></div>
     <div id="budget-chart"></div>
   </section>
   <section class="panel">
     <header class="panel-heading"><div><h2>Участники</h2><p>План и факт, человек; повторные участия не исключаются</p></div></header>
-    <div class="legend"><span><i style="--color:var(--odk-line)"></i>План</span><span><i style="--color:var(--odk-accent)"></i>Факт</span></div>
+    <div class="legend"><span><i style="--color:var(--youth-plan)"></i>План</span><span><i style="--color:var(--youth-actual)"></i>Факт</span></div>
     <div id="participants-chart"></div>
   </section>
 </div>
-<section class="panel">
+<section class="panel youth-reason-panel">
   <header class="panel-heading youth-reason-heading"><div><h2>Причины отклонений</h2><p>Частота одинаковых формулировок в выбранных строках. Свободный текст не классифицируется.</p></div><label>Показатель<select id="reason-filter" class="filter-select"><option value="">Все отклонения</option><option value="timing_reason">Сроки</option><option value="budget_reason">Бюджет</option><option value="participants_reason">Участники</option></select></label></header>
   <div id="reason-chart"></div>
 </section>
+<section id="youth-kpis" class="metrics youth-metrics" aria-label="Показатели выбранных мероприятий"></section>
 <section class="youth-detail">
   <header class="panel-heading"><div><h2>Детализация мероприятий <span class="count" id="row-count"></span></h2><p>Все показатели и причины из Excel с учётом фильтров</p></div><button id="export-csv" class="button" type="button">Скачать CSV</button></header>
   <div class="table-scroll" tabindex="0" role="region" aria-label="Таблица мероприятий, прокрутка по горизонтали">

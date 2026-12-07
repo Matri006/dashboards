@@ -1,32 +1,60 @@
 {% extends 'base.html' %}
 {% block title %}{{ 'Обучение' if active == 'training' else 'Целевые студенты' }} · ОДК - Контур развития{% endblock %}
-{% block scripts %}<script src="{{ url_for('static',filename='dashboard.js') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='dashboard-ui.js') }}" defer></script>
+<script src="{{ url_for('static',filename='dashboard.js') }}" defer></script>{% endblock %}
 {% block content %}
 
-<header class="page-heading"><p class="eyebrow">{{ '02' if active == 'training' else '03' }} / КОНТУР РАЗВИТИЯ</p><h1 id="page-title">{{ 'Обучение' if active == 'training' else 'Целевые студенты и треки' }}</h1><p class="page-heading__subtitle">{{ 'Фактически обученные по месяцам из отчётов ШПМ.' if active == 'training' else 'План приёма, договоры и контингент. Сводные показатели из Excel.' }}</p><span class="status form-tag" id="form-tag">{{ 'F01 · Школа мастера' if active == 'training' else 'F02A · Сводная форма' }}</span></header>
+<header class="page-heading"><h1 id="page-title">{{ 'Обучение' if active == 'training' else 'Целевые студенты и треки' }}</h1><p class="page-heading__subtitle">{{ 'Фактически обученные по месяцам из отчётов ШПМ.' if active == 'training' else 'План приёма, договоры и контингент. Сводные показатели из Excel.' }}</p></header>
       {% if reports %}
-      <section class="source-panel" aria-label="Источник данных">
-        <div class="file-icon">X</div><div class="source-info"><span class="mini-label">ИСТОЧНИК ДАННЫХ</span><label class="visually-hidden" for="report-select">Отчёт</label><select id="report-select">{% for report in reports %}<option value="{{ loop.index0 }}">{{ report.filename }}</option>{% endfor %}</select></div>
-        <span class="demo-tag" id="demo-tag" hidden>Демо · случайные данные</span>
-      </section>
+      {% include 'report_source.html' %}
       <div id="warnings" role="status"></div>
-      <section class="filters" id="filters" aria-label="Фильтры отчёта">
-        <div class="filter-caption">Срез данных</div>
+      <details class="report-filters" id="filters">
+        <summary>Фильтры всего отчёта</summary>
+        <div class="filters">
         <label>Год начала обучения<select id="year-filter" class="filter-select"><option value="">Все годы</option></select></label>
         <label>Образовательная организация<select id="university-filter" class="filter-select"><option value="">Все организации</option></select></label>
         <label>Программа<select id="program-filter" class="filter-select"><option value="">Все программы</option></select></label>
         <button id="reset-filters" class="text-action" type="button">Сбросить</button>
-      </section>
-      <div id="student-content" class="student-content">
-        <section class="metrics" aria-label="Основные показатели" id="kpis"></section>
-        <div class="charts-grid">
-          <section class="panel comparison"><div class="panel-heading"><div><h2>План и заключённые договоры</h2><p>По образовательным организациям, человек</p></div><span class="mini-chip" id="university-count"></span></div><div class="legend"><span><i style="--color:#d2d2da"></i>План приёма</span><span><i style="--color:#42aaff"></i>Договоры</span></div><div id="comparison-chart" class="comparison-chart"></div></section>
-          <section class="panel status-panel"><div class="panel-heading"><div><h2>Статусы студентов</h2><p>Из заключённых целевых договоров</p></div></div><div id="status-chart"></div></section>
         </div>
-        <div class="student-toolbar"><label><span class="visually-hidden">Поиск по вузу или программе</span><input type="search" id="student-search" class="search-input" placeholder="Поиск по вузу / программе" autocomplete="off"></label><p class="student-toolbar__note">Сводные строки отчёта F02A</p></div><section class="panel detail-panel"><div class="panel-heading"><div><h2>Детализация отчёта <span class="count" id="row-count"></span></h2><p>Показатели с учётом выбранных фильтров</p></div><button class="button small" type="button" id="export-csv">↓ Скачать CSV</button></div><div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Организация / программа</th><th scope="col">Год</th><th scope="col">План</th><th scope="col">Квоты</th><th scope="col">Договоры</th><th scope="col">Обучаются</th><th scope="col">Трудоустроены</th><th scope="col">Расторгнуты</th></tr></thead><tbody id="detail-body"></tbody></table></div></section>
+      </details>
+      <div id="student-content" class="student-content">
+        <div class="charts-grid">
+          <section class="panel status-panel">
+            <div class="panel-heading"><div><h2>Статусы студентов</h2><p>Из заключённых целевых договоров</p></div></div>
+            <div class="chart-controls" role="group" aria-label="Фильтр диаграммы статусов">
+              <label>Образовательная организация<select id="status-university" class="filter-select"></select></label>
+            </div>
+            <div id="status-chart"></div>
+          </section>
+          <section class="panel comparison">
+            <div class="panel-heading"><div><h2>План и заключённые договоры</h2><p>По образовательным организациям, человек</p></div></div>
+            <div class="chart-controls" role="group" aria-label="Фильтры графика плана и договоров">
+              <label>Организация<input id="comparison-search" class="search-input" type="search" placeholder="Название организации"></label>
+              <label>Показать<select id="comparison-limit" class="filter-select"><option value="10">Первые 10</option><option value="25">Первые 25</option><option value="">Все</option></select></label>
+            </div>
+            <div class="legend"><span><i class="plan"></i>План приёма</span><span><i class="contracts"></i>Договоры</span></div>
+            <p class="chart-count" id="university-count" aria-live="polite"></p>
+            <div id="comparison-chart"></div>
+          </section>
+        </div>
+        <section class="metrics" aria-label="Основные показатели" id="kpis"></section>
+        <div class="student-toolbar"><label><span class="visually-hidden">Поиск по вузу или программе</span><input type="search" id="student-search" class="search-input" placeholder="Поиск по вузу / программе" autocomplete="off"></label></div><section class="panel detail-panel"><div class="panel-heading"><div><h2>Детализация отчёта <span class="count" id="row-count"></span></h2><p>Показатели с учётом выбранных фильтров</p></div><button class="button small" type="button" id="export-csv">↓ Скачать CSV</button></div><div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Организация / программа</th><th scope="col">Год</th><th scope="col">План</th><th scope="col">Квоты</th><th scope="col">Договоры</th><th scope="col">Обучаются</th><th scope="col">Трудоустроены</th><th scope="col">Расторгнуты</th></tr></thead><tbody id="detail-body"></tbody></table></div></section>
       </div>
-      <section id="other-content" class="panel" hidden></section>
-      <footer>Пустые значения обозначены «-» и не заменяются нулями. <a href="{{ url_for('download_demo') }}">Скачать демо Excel</a></footer>
+      <section id="other-content" class="panel" hidden>
+        <div id="training-controls" hidden>
+          <div class="panel-heading"><div><h2>Завершили обучение по месяцам</h2><p>Человек</p></div></div>
+          <div class="chart-controls" role="group" aria-label="Фильтр графика обучения">
+            <label>Месяц<select id="training-month" class="filter-select"></select></label>
+          </div>
+          <div class="legend" id="training-course-legend" hidden>
+            <span><i class="course-1"></i>Базовый курс</span>
+            <span><i class="course-2"></i>Продвинутый курс</span>
+            <span><i class="course-3"></i>Периодический курс</span>
+          </div>
+        </div>
+        <div id="training-chart"></div>
+      </section>
+      <footer>Пустые значения обозначены «-» и не заменяются нулями. <a href="{{ url_for('download_training_demo' if active == 'training' else 'download_demo') }}">Скачать пример Excel</a></footer>
       {% else %}
       {% if active == 'training' %}
       <section class="panel welcome"><h2>Нет загруженных отчётов обучения</h2><p>Загрузите отчёт ШПМ формы F01, чтобы увидеть фактически обученных по месяцам.</p><div class="welcome-actions"><a class="button button--primary" href="{{ url_for('index') }}">Загрузить отчёт F01</a></div></section>

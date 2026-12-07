@@ -1,19 +1,17 @@
+:root { --youth-plan: #586574; --youth-actual: #17684d; }
 .youth-filters .search-input { display: block; margin-top: 8px; }
 .youth-filters label:last-of-type { flex: 1.7; }
 .youth-metrics .metric__value { font-size: clamp(1.65rem, 2.5vw, 2.5rem); overflow-wrap: anywhere; }
+.column-button.youth-plan { --color: var(--youth-plan); }
+.column-button.youth-actual { --color: var(--youth-actual); }
+.column-button.youth-reason { --color: #89514a; }
+.youth-charts .column-group, #reason-chart .column-group { flex-basis: 152px; width: 152px; }
+.youth-charts .panel, .youth-reason-panel { border: 1px solid #b4c1ce; border-radius: var(--radius-8); }
 .youth-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.youth-chart-row { padding: 16px 0; border-top: 1px solid var(--odk-canvas); }
-.youth-chart-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; font-size: 1rem; }
-.youth-chart-title small { color: var(--odk-muted); font-size: .875rem; }
-.youth-bar-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(76px, auto); gap: 12px; align-items: center; margin: 8px 0; font-size: .875rem; }
-.youth-bar-track { height: 9px; background: var(--odk-canvas); }
-.youth-bar-fill { height: 100%; background: var(--odk-line); }
-.youth-bar-fill--actual { background: var(--odk-accent); }
-.youth-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.youth-charts h2, .youth-reason-panel h2 { font-weight: 700; }
 .youth-reason-heading { align-items: flex-end; flex-wrap: wrap; }
 .youth-reason-heading label { font-size: .875rem; }
 .youth-reason-heading select { display: block; margin-top: 8px; }
-.youth-reason-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(100px, 1fr) 35px; gap: 16px; align-items: center; padding: 12px 0; font-size: .875rem; }
 .youth-table { min-width: 1280px; }
 .youth-table td { padding-top: 16px; padding-bottom: 16px; vertical-align: top; }
 .youth-table th, .youth-table td { text-align: left; }
@@ -27,8 +25,5 @@
 .youth-note p + p { margin-top: 8px; }
 @media (max-width: 1200px) { .youth-charts { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
-  .youth-reason-row { grid-template-columns: minmax(0, 1fr) 35px; gap: 8px; }
-  .youth-reason-row .youth-bar-track { display: none; }
   .youth-detail .panel-heading { align-items: flex-start; flex-direction: column; }
-  .youth-bar-row { grid-template-columns: 40px minmax(0, 1fr) minmax(65px, auto); gap: 8px; }
 }

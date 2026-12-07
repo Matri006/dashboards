@@ -66,25 +66,24 @@ if (typeof document !== 'undefined') {
   const signed = value => value === null ? '—' : `${value > 0 ? '+' : ''}${fmt(value)}`;
   let current, filtered = [];
 
-  function bar(label, value, max, actual) {
-    return `<div class="youth-bar-row"><span>${label}</span><div class="youth-bar-track"><div class="youth-bar-fill${actual ? ' youth-bar-fill--actual' : ''}" style="width:${value === null ? 0 : value / max * 100}%"></div></div><span class="youth-bar-value">${fmt(value)}</span></div>`;
-  }
-
-  function chart(prefix) {
-    const rows = filtered.filter(row => row[`${prefix}_plan`] !== null || row[`${prefix}_actual`] !== null);
-    const max = Math.max(1, ...rows.flatMap(row => [row[`${prefix}_plan`] || 0, row[`${prefix}_actual`] || 0]));
-    return rows.map(row => {
-      const comparison = youthComparison([row], prefix);
-      const delta = comparison.delta === null ? 'План или факт не заполнен' : `Факт − план: ${signed(comparison.delta)}${prefix === 'budget' ? ' ₽' : ' чел.'}`;
-      return `<div class="youth-chart-row"><div class="youth-chart-title"><span>${escape(row.event)}</span><small>${delta}</small></div>${bar('План', row[`${prefix}_plan`], max, false)}${bar('Факт', row[`${prefix}_actual`], max, true)}</div>`;
-    }).join('') || '<p class="empty-chart">Нет заполненных показателей по выбранным фильтрам.</p>';
+  function renderComparison(id, prefix, unit) {
+    const groups = filtered.filter(row => row[`${prefix}_plan`] !== null || row[`${prefix}_actual`] !== null)
+      .map(row => {
+        const {delta} = youthComparison([row], prefix);
+        const note = delta === null ? 'План или факт не заполнен' : `Отклонение: ${signed(delta)} ${unit}`;
+        return {name: row.event, note, series: [
+          ['План', row[`${prefix}_plan`], 'youth-plan'],
+          ['Факт', row[`${prefix}_actual`], 'youth-actual'],
+        ]};
+      });
+    DashboardUI.renderColumns($(id), groups, undefined, {unit, empty: 'Нет заполненных показателей по выбранным фильтрам.'});
   }
 
   function renderReasons() {
-    const reasons = youthReasons(filtered, $('reason-filter').value);
-    const max = Math.max(1, ...reasons.map(item => item.count));
-    $('reason-chart').innerHTML = reasons.map(item => `<div class="youth-reason-row"><span>${escape(item.reason)}</span><div class="youth-bar-track"><div class="youth-bar-fill youth-bar-fill--actual" style="width:${item.count / max * 100}%"></div></div><strong class="youth-bar-value">${item.count}</strong></div>`).join('')
-      || '<p class="empty-chart">Причины отклонений не указаны.</p>';
+    const groups = youthReasons(filtered, $('reason-filter').value).map(({reason, count}) => ({
+      name: reason, series: [['Упоминания', count, 'youth-reason']],
+    }));
+    DashboardUI.renderColumns($('reason-chart'), groups, undefined, {empty: 'Причины отклонений не указаны.'});
   }
 
   function render() {
@@ -100,8 +99,8 @@ if (typeof document !== 'undefined') {
     $('youth-kpis').innerHTML = cards.map(([label, value, note]) => `<article class="metric"><h2 class="metric__label">${label}</h2><p class="metric__value">${typeof value === 'number' ? fmt(value) : value ?? '—'}</p><p class="metric__note">${note}</p></article>`).join('');
     $('filter-summary').textContent = `Показано мероприятий: ${filtered.length} из ${current.youth.records.length}`;
     $('row-count').textContent = filtered.length;
-    $('budget-chart').innerHTML = chart('budget');
-    $('participants-chart').innerHTML = chart('participants');
+    renderComparison('budget-chart', 'budget', '₽');
+    renderComparison('participants-chart', 'participants', 'чел.');
     renderReasons();
     $('detail-body').innerHTML = filtered.map(row => {
       const delay = row.delay_days === null ? '' : row.delay_days > 0 ? `Позже плана на ${fmt(row.delay_days)} дн.` : row.delay_days < 0 ? `Раньше плана на ${fmt(-row.delay_days)} дн.` : 'В плановый срок';
@@ -112,8 +111,8 @@ if (typeof document !== 'undefined') {
     $('export-csv').disabled = !filtered.length;
   }
 
-  function loadReport() {
-    current = reports[Number($('report-select').value)];
+  function loadReport(report) {
+    current = report;
     $('demo-tag').hidden = !current.demo;
     $('warnings').replaceChildren();
     for (const warning of current.warnings) {
@@ -131,7 +130,6 @@ if (typeof document !== 'undefined') {
   }
 
   if (reports.length) {
-    $('report-select').addEventListener('change', loadReport);
     for (const id of ['year-filter', 'status-filter']) $(id).addEventListener('change', render);
     $('event-search').addEventListener('input', render);
     $('reason-filter').addEventListener('change', renderReasons);
@@ -149,9 +147,6 @@ if (typeof document !== 'undefined') {
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
-    const requested = new URLSearchParams(window.location.search).get('file');
-    const index = reports.findIndex(report => report.filename === requested);
-    if (index >= 0) $('report-select').value = String(index);
-    loadReport();
+    DashboardUI.bindReportPicker(reports, loadReport);
   }
 }

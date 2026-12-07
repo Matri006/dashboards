@@ -37,15 +37,20 @@ class StudentTests(unittest.TestCase):
         self.assertIsNone(second['terminated'])
         self.assertTrue(result['warnings'])
 
-    def test_demo_survives_refresh_and_is_session_scoped(self):
+    def test_demo_switch_is_session_scoped_and_upload_restores_live_mode(self):
         client = app.test_client()
-        self.assertEqual(client.post('/demo').status_code, 302)
+        client.post('/demo')
         for _ in range(2):
-            response = client.get('/dashboards')
-            self.assertEqual(response.status_code, 200)
-            self.assertIn('Зафарова_демо.xlsx'.encode(), response.data)
-            self.assertIn(b'"contracts": 23.0', response.data)
-        self.assertNotIn(b'"contracts": 23.0', app.test_client().get('/dashboards').data)
+            self.assertIn(b'"contracts": 23.0', client.get('/dashboards').data)
+        with client.session_transaction() as state:
+            self.assertTrue(state['demo_mode'])
+        with app.test_client().session_transaction() as state:
+            self.assertNotIn('demo_mode', state)
+        response = client.post('/', data={
+            'files': [(BytesIO(DEMO_FILE.read_bytes()), 'uploaded.xlsx')],
+        }, follow_redirects=True)
+        self.assertIn(b'uploaded.xlsx', response.data)
+        self.assertNotIn(DEMO_FILE.name.encode(), response.data)
 
     def test_upload_passes_data_to_dashboard(self):
         client = app.test_client()

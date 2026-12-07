@@ -145,7 +145,10 @@ class YouthTests(unittest.TestCase):
         self.assertEqual(client.post('/youth/demo').location, '/youth')
         for _ in range(2):
             self.assertIn(YOUTH_DEMO_FILE.name.encode(), client.get('/youth').data)
-        self.assertNotIn(b'"budget_actual": 192000.0', app.test_client().get('/youth').data)
+        with client.session_transaction() as state:
+            self.assertTrue(state['demo_mode'])
+        with app.test_client().session_transaction() as state:
+            self.assertNotIn('demo_mode', state)
 
     def test_download_and_assets(self):
         client = app.test_client()

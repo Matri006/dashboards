@@ -1,0 +1,12 @@
+#personnel-content { display: grid; gap: 16px; }
+.personnel-chart { border: 1px solid #b4c1ce; border-radius: var(--radius-8); }
+.personnel-chart h2 { font-weight: 700; }
+.personnel-chart .column-group { flex-basis: 160px; width: 160px; }
+.personnel-headcount { --color: #4a6279; }
+.personnel-dismissed { --color: #926309; }
+.personnel-hired { --color: #2e6f4a; }
+.personnel-reason { --color: #854764; }
+.personnel-detail .data-table { min-width: 800px; }
+.personnel-subcategory { padding-left: 32px !important; color: var(--odk-muted); }
+.personnel-total { font-weight: var(--font-medium); background: var(--odk-canvas); }
+.personnel-total td { border-top: 1px solid var(--odk-line); }
