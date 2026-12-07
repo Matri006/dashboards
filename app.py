@@ -5,6 +5,7 @@ from zipfile import BadZipFile
 from pathlib import Path
 import os
 from secrets import token_hex
+from xml.etree.ElementTree import ParseError
 
 from flask import Flask, abort, redirect, render_template, request, url_for, session, send_file
 from openpyxl.utils.exceptions import InvalidFileException
@@ -13,6 +14,7 @@ from additional_reports import CHARTS
 from analyzer import analyze_file
 from combined_reports import combine_reports
 from detector import PROFILES, PROFILE_BY_CODE
+from table_merge import merge_tables
 import report_store
 
 
@@ -73,6 +75,40 @@ def index():
                 target = next(code for code in priority if code in codes)
                 return redirect(report_url(target))
     return render_template("index.html", profiles=PROFILES, results=results, page_error=page_error)
+
+
+@app.route("/merge-tables", methods=["GET", "POST"])
+def merge_excel_tables():
+    options = {"header_row": request.form.get("header_row", "1"),
+               "all_sheets": request.form.get("all_sheets") == "1",
+               "include_source": request.method == "GET" or request.form.get("include_source") == "1"}
+    error = None
+    if request.method == "POST":
+        try:
+            uploads = [file for file in request.files.getlist("files") if file.filename]
+            if not uploads:
+                raise ValueError("Выберите Excel-файлы для объединения.")
+            if len(uploads) > MAX_FILES:
+                raise ValueError(f"Можно объединить не более {MAX_FILES} файлов за раз.")
+            try:
+                header_row = int(options["header_row"])
+            except ValueError:
+                raise ValueError("Укажите номер строки заголовков от 1 до 100.") from None
+            files = []
+            for file in uploads:
+                content = file.read(MAX_FILE_SIZE + 1)
+                if len(content) > MAX_FILE_SIZE:
+                    raise ValueError(f"{file.filename}: файл больше 10 МБ.")
+                files.append((file.filename, content))
+            result = merge_tables(files, header_row=header_row, all_sheets=options["all_sheets"],
+                                  include_source=options["include_source"])
+            return send_file(result, as_attachment=True, download_name="Объединённая_таблица.xlsx",
+                             mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        except ValueError as exc:
+            error = str(exc)
+        except (InvalidFileException, BadZipFile, OSError, KeyError, ParseError, EOFError):
+            error = "Не удалось прочитать файл. Проверьте, что все файлы — исправные книги .xlsx без пароля."
+    return render_template("merge_tables.html", active="merge_excel_tables", options=options, error=error), 400 if error else 200
 
 
 @app.route("/dashboards")
@@ -213,6 +249,10 @@ def download_demo():
 
 @app.errorhandler(413)
 def too_large(_error):
+    if request.path == "/merge-tables":
+        return render_template("merge_tables.html", active="merge_excel_tables",
+                               options={"header_row": "1", "all_sheets": False, "include_source": True},
+                               error="Общий размер загрузки слишком большой. Выберите меньше файлов."), 413
     return render_template("index.html", profiles=PROFILES, results=[], page_error="Общий размер загрузки слишком большой."), 413
 
 

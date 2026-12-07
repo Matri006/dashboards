@@ -102,6 +102,8 @@ footer a { color: var(--odk-accent-ink); text-underline-offset: 3px; }
 .upload-panel label { display: block; font: var(--text-label); margin-bottom: 8px; }
 .upload-panel input, .upload-panel select { display: block; width: 100%; padding: 10px 12px; background: var(--odk-surface); border: 1px solid var(--odk-line); border-radius: var(--radius-4); }
 .upload-panel small { display: block; margin-top: 8px; }
+.upload-panel .merge-option { display: flex; align-items: flex-start; gap: 10px; }
+.upload-panel .merge-option input { width: 18px; height: 18px; flex: 0 0 18px; margin-top: 2px; padding: 0; accent-color: #243b55; }
 .upload-panel a { color: var(--odk-accent-ink); text-underline-offset: 3px; }
 @media (max-width: 920px) {
   .charts-grid { grid-template-columns: minmax(0, 1fr); }

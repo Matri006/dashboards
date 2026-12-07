@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Объединить таблицы · ОДК{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <h1>Объединить таблицы</h1>
+  <p class="page-heading__subtitle">Несколько Excel-таблиц → одна таблица с общей шапкой.</p>
+</header>
+<section class="panel upload-panel">
+  <p>Выберите файлы с одинаковыми названиями столбцов. Строки будут добавлены друг под другом в порядке файлов, шапка останется одна. Столбцы могут идти в разном порядке — результат сохранит порядок первой таблицы.</p>
+  <p class="muted">Подходят любые обычные таблицы, без привязки к формам отчётов. Повторяющиеся строки и строки итогов сохраняются. По умолчанию берётся первый лист каждого файла.</p>
+  {% if error %}<div class="notice error" role="alert">{{ error }} Повторно выберите файлы и попробуйте ещё раз.</div>{% endif %}
+  <form method="post" enctype="multipart/form-data">
+    <div>
+      <label for="merge-files">Excel-файлы</label>
+      <input id="merge-files" name="files" type="file" accept=".xlsx" multiple required aria-describedby="merge-file-help">
+      <small id="merge-file-help" class="muted">До 20 файлов по 10 МБ. Результат — до 100 000 строк, 256 исходных столбцов и 1 млн ячеек.</small>
+    </div>
+    <div>
+      <label for="merge-header-row">Строка заголовков</label>
+      <input id="merge-header-row" name="header_row" type="number" min="1" max="100" value="{{ options.header_row }}" required aria-describedby="merge-header-help">
+      <small id="merge-header-help" class="muted">Один и тот же номер строки во всех таблицах. В этой строке у каждого столбца должно быть уникальное непустое название. Строки выше неё не переносятся.</small>
+    </div>
+    <div><label class="merge-option"><input name="all_sheets" type="checkbox" value="1" {% if options.all_sheets %}checked{% endif %}> Объединить все непустые листы, включая несколько листов одного файла</label></div>
+    <div><label class="merge-option"><input name="include_source" type="checkbox" value="1" {% if options.include_source %}checked{% endif %}> Добавить столбцы с исходным файлом и листом</label></div>
+    <p class="muted">Переносятся значения ячеек и числовые форматы. Оформление, диаграммы и формулы не копируются. Для формул используются сохранённые результаты: перед объединением пересчитайте и сохраните файлы в Excel.</p>
+    <button class="button button--primary" type="submit">Объединить и скачать .xlsx</button>
+  </form>
+</section>
+{% endblock %}
